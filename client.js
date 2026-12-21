@@ -1,13 +1,13 @@
 /**
  * @file client.js
- * @role 独立插件「插件管理」的客户端界面：插件列表、分组管理、更新 / 重装 / 删除 / 启停、任务进度悬浮窗、界面风格与显示位置设置。
+ * @role 独立插件「插件管家」的客户端界面：插件列表、分组管理、更新 / 重装 / 删除 / 启停、任务进度悬浮窗、界面风格与显示位置设置。
  * @exports apply / inject / Page / Home / PluginManagerPanel / SettingsPanel / Icon / Notice / __JobDock
- * @reads /dsh-plugin-manager/api/*；分组写操作优先调用插件市场的 /dsh-market/groups（同步市场内存状态），市场接口不可用时回退 /plugins/groups；其余读写只走本插件后端。
+ * @reads /dsh-plugin-butler/api/*；分组写操作优先调用插件市场的 /dsh-market/groups（同步市场内存状态），市场接口不可用时回退 /plugins/groups；其余读写只走本插件后端。
  * @writes 不直接写文件或配置；启停、更新、删除都通过后端完成。
- * @risk 客户端为单文件闭包，组件依赖定义顺序；修改后需做语法检查与渲染测试。样式变量统一为 --dpm-*，避免影响宿主与其他插件。
+ * @risk 客户端为单文件闭包，组件依赖定义顺序；修改后需做语法检查与渲染测试。样式变量统一为 --dpb-*，避免影响宿主与其他插件。
  */
 window.__ModuleLoader__.load({
-  id: "dsh-plugin-manager",
+  id: "dsh-plugin-butler",
   factory: (require) => {
     const module = { exports: {} }
     const exports = module.exports
@@ -16,7 +16,7 @@ window.__ModuleLoader__.load({
     const React = require("react")
     const { createElement: h, useCallback, useEffect, useMemo, useRef, useState } = React
 
-    const API = "/dsh-plugin-manager/api"
+    const API = "/dsh-plugin-butler/api"
     // 排查用：界面这一份代码的构建戳。界面上会显示出来，用来区分「看到的是不是新代码」。
     // 每次改完 client.js 手动改这个值；稳定后可以删。
     const BUILD_STAMP = "2026-12-21T20:09"
@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const liveTheme = { value: null, listeners: new Set() }
     // 换色不经过任何一次渲染：直接把变量写到 <style> 与 <html> 上。
     // 这样不管当前是哪块面板、哪个页面实例在显示，点完立刻变。
-    const THEME_STYLE_ID = "dsh-plugin-manager-theme"
+    const THEME_STYLE_ID = "dsh-plugin-butler-theme"
     const clearThemeVars = () => {
       if (typeof document === "undefined") return
       const node = document.getElementById(THEME_STYLE_ID)
@@ -33,63 +33,63 @@ window.__ModuleLoader__.load({
       const rootStyle = document.documentElement && document.documentElement.style
       if (!rootStyle) return
       for (const name of Array.from(rootStyle)) {
-        if (name.indexOf("--dpm-") === 0) rootStyle.removeProperty(name)
+        if (name.indexOf("--dpb-") === 0) rootStyle.removeProperty(name)
       }
     }
     // 原生模式：把我们自己的令牌逐个指到宿主变量（名字取自 app.asar 里真实存在的那些）
     const HOST_VARS = {
-      "--dpm-primary": "var(--dsw-alias-brand-primary)",
-      "--dpm-primary-strong": "var(--dsw-alias-brand-primary)",
-      "--dpm-primary-soft": "var(--dsw-alias-bg-layer-2)",
-      "--dpm-on-primary": "var(--dsw-alias-label-primary-inverted, #ffffff)",
-      "--dpm-accent": "var(--dsw-alias-brand-primary)",
-      "--dpm-accent-strong": "var(--dsw-alias-brand-primary)",
-      "--dpm-accent-soft": "var(--dsw-alias-bg-layer-2)",
-      "--dpm-on-accent": "var(--dsw-alias-label-primary-inverted, #ffffff)",
-      "--dpm-on-soft": "var(--dsw-alias-label-primary)",
-      "--dpm-line": "var(--dsw-alias-border-l2)",
-      "--dpm-line-strong": "var(--dsw-alias-border-l3)",
-      "--dpm-hover": "var(--dsw-alias-interactive-bg-hover)",
-      "--dpm-text": "var(--dsw-alias-label-primary)",
-      "--dpm-muted": "var(--dsw-alias-label-tertiary)",
-      "--dpm-card": "var(--dsw-alias-card-fill)",
-      "--dpm-card-soft": "var(--dsw-alias-bg-layer-1)",
-      "--dpm-page": "var(--dsw-alias-bg-base)",
-      "--dpm-page-grad": "none",
-      "--dpm-header": "var(--dsw-alias-bg-layer-1)",
-      "--dpm-header-soft": "var(--dsw-alias-bg-layer-2)",
-      "--dpm-shadow": "none",
-      "--dpm-shadow-strong": "none",
-      "--dpm-radius": "8px",
-      "--dpm-focus": "0 0 0 2px var(--dsw-alias-brand-primary)",
+      "--dpb-primary": "var(--dsw-alias-brand-primary)",
+      "--dpb-primary-strong": "var(--dsw-alias-brand-primary)",
+      "--dpb-primary-soft": "var(--dsw-alias-bg-layer-2)",
+      "--dpb-on-primary": "var(--dsw-alias-label-primary-inverted, #ffffff)",
+      "--dpb-accent": "var(--dsw-alias-brand-primary)",
+      "--dpb-accent-strong": "var(--dsw-alias-brand-primary)",
+      "--dpb-accent-soft": "var(--dsw-alias-bg-layer-2)",
+      "--dpb-on-accent": "var(--dsw-alias-label-primary-inverted, #ffffff)",
+      "--dpb-on-soft": "var(--dsw-alias-label-primary)",
+      "--dpb-line": "var(--dsw-alias-border-l2)",
+      "--dpb-line-strong": "var(--dsw-alias-border-l3)",
+      "--dpb-hover": "var(--dsw-alias-interactive-bg-hover)",
+      "--dpb-text": "var(--dsw-alias-label-primary)",
+      "--dpb-muted": "var(--dsw-alias-label-tertiary)",
+      "--dpb-card": "var(--dsw-alias-card-fill)",
+      "--dpb-card-soft": "var(--dsw-alias-bg-layer-1)",
+      "--dpb-page": "var(--dsw-alias-bg-base)",
+      "--dpb-page-grad": "none",
+      "--dpb-header": "var(--dsw-alias-bg-layer-1)",
+      "--dpb-header-soft": "var(--dsw-alias-bg-layer-2)",
+      "--dpb-shadow": "none",
+      "--dpb-shadow-strong": "none",
+      "--dpb-radius": "8px",
+      "--dpb-focus": "0 0 0 2px var(--dsw-alias-brand-primary)",
     }
     const hostVarsFor = (theme) => (theme && theme.id === "native" ? HOST_VARS : null)
     // 经典（改版前）：不是「换个颜色」，而是把美化整套撤掉——卡片底透明、方角、无阴影、标题带消失，
-    // 按钮退回宿主那种描边样式。这些值依然以 --dpm-* 的形式注入，代码里所有 var(--dpm-*) 才会一致地变朴素。
+    // 按钮退回宿主那种描边样式。这些值依然以 --dpb-* 的形式注入，代码里所有 var(--dpb-*) 才会一致地变朴素。
     const CLASSIC_VARS = {
-      "--dpm-card": "transparent",
-      "--dpm-card-soft": "transparent",
-      "--dpm-hover": "transparent",
-      "--dpm-shadow": "none",
-      "--dpm-shadow-strong": "none",
-      "--dpm-radius": "0px",
-      "--dpm-page": "transparent",
-      "--dpm-page-grad": "none",
-      "--dpm-header": "transparent",
-      "--dpm-header-soft": "transparent",
-      "--dpm-primary": "var(--dsw-alias-bg-layer-2)",
-      "--dpm-primary-strong": "var(--dsw-alias-label-primary)",
-      "--dpm-primary-soft": "transparent",
-      "--dpm-on-primary": "var(--dsw-alias-label-primary)",
-      "--dpm-accent": "var(--dsw-alias-label-secondary)",
-      "--dpm-accent-soft": "transparent",
-      "--dpm-accent-strong": "var(--dsw-alias-label-secondary)",
-      "--dpm-on-accent": "var(--dsw-alias-label-primary)",
-      "--dpm-line": "var(--dsw-alias-border-l2)",
-      "--dpm-line-strong": "var(--dsw-alias-border-l2)",
-      "--dpm-text": "var(--dsw-alias-label-primary)",
-      "--dpm-muted": "var(--dsw-alias-label-tertiary)",
-      "--dpm-on-soft": "var(--dsw-alias-label-primary)",
+      "--dpb-card": "transparent",
+      "--dpb-card-soft": "transparent",
+      "--dpb-hover": "transparent",
+      "--dpb-shadow": "none",
+      "--dpb-shadow-strong": "none",
+      "--dpb-radius": "0px",
+      "--dpb-page": "transparent",
+      "--dpb-page-grad": "none",
+      "--dpb-header": "transparent",
+      "--dpb-header-soft": "transparent",
+      "--dpb-primary": "var(--dsw-alias-bg-layer-2)",
+      "--dpb-primary-strong": "var(--dsw-alias-label-primary)",
+      "--dpb-primary-soft": "transparent",
+      "--dpb-on-primary": "var(--dsw-alias-label-primary)",
+      "--dpb-accent": "var(--dsw-alias-label-secondary)",
+      "--dpb-accent-soft": "transparent",
+      "--dpb-accent-strong": "var(--dsw-alias-label-secondary)",
+      "--dpb-on-accent": "var(--dsw-alias-label-primary)",
+      "--dpb-line": "var(--dsw-alias-border-l2)",
+      "--dpb-line-strong": "var(--dsw-alias-border-l2)",
+      "--dpb-text": "var(--dsw-alias-label-primary)",
+      "--dpb-muted": "var(--dsw-alias-label-tertiary)",
+      "--dpb-on-soft": "var(--dsw-alias-label-primary)",
     }
     // 预览器要用同一张表，别各写一份（主题令牌唯一来源）
     const applyThemeVars = (vars) => {
@@ -160,32 +160,32 @@ window.__ModuleLoader__.load({
       const hover = hasCard ? blendHex(cardColor, onBase, darkBase ? 0.10 : 0.06) : shade(primary, "white", 0.92)
       const accentColor = hexOk(accent) ? accent : primary
       return {
-        "--dpm-primary": primary,
-        "--dpm-primary-strong": shade(primary, "black", 0.18),
-        "--dpm-primary-soft": hasCard ? blendHex(cardColor, primary, 0.16) : shade(primary, "white", 0.88),
-        "--dpm-on-primary": readableOn(primary),
-        "--dpm-accent": accentColor,
-        "--dpm-accent-strong": shade(accentColor, "black", 0.62),
-        "--dpm-accent-soft": hasCard ? blendHex(cardColor, accentColor, 0.16) : shade(accentColor, "white", 0.86),
-        "--dpm-on-accent": readableOn(accentColor),
-        "--dpm-on-soft": hasCard ? text : shade(primary, "black", 0.74),
-        "--dpm-line": line,
-        "--dpm-line-strong": lineStrong,
-        "--dpm-hover": hover,
-        "--dpm-text": text,
-        "--dpm-muted": muted,
-        "--dpm-card": cardColor, // lint-allow-color：取色表 / 示例色，不是界面里直接上色的地方
-        "--dpm-card-soft": hasCard ? blendHex(cardColor, primary, 0.06) : shade(primary, "white", 0.97),
-        "--dpm-page": page,
-        "--dpm-page-grad": hasCard
+        "--dpb-primary": primary,
+        "--dpb-primary-strong": shade(primary, "black", 0.18),
+        "--dpb-primary-soft": hasCard ? blendHex(cardColor, primary, 0.16) : shade(primary, "white", 0.88),
+        "--dpb-on-primary": readableOn(primary),
+        "--dpb-accent": accentColor,
+        "--dpb-accent-strong": shade(accentColor, "black", 0.62),
+        "--dpb-accent-soft": hasCard ? blendHex(cardColor, accentColor, 0.16) : shade(accentColor, "white", 0.86),
+        "--dpb-on-accent": readableOn(accentColor),
+        "--dpb-on-soft": hasCard ? text : shade(primary, "black", 0.74),
+        "--dpb-line": line,
+        "--dpb-line-strong": lineStrong,
+        "--dpb-hover": hover,
+        "--dpb-text": text,
+        "--dpb-muted": muted,
+        "--dpb-card": cardColor, // lint-allow-color：取色表 / 示例色，不是界面里直接上色的地方
+        "--dpb-card-soft": hasCard ? blendHex(cardColor, primary, 0.06) : shade(primary, "white", 0.97),
+        "--dpb-page": page,
+        "--dpb-page-grad": hasCard
           ? "linear-gradient(180deg," + cardColor + " 0%," + cardColor + " 100%)"
           : "linear-gradient(180deg," + page + " 0%,#ffffff 78%)", // lint-allow-color：未设置卡片色时的白底兜底
-        "--dpm-header": primary,
-        "--dpm-header-soft": shade(primary, "white", 0.88),
-        "--dpm-shadow": "0 2px 12px " + alphaOf(primary, 0.1),
-        "--dpm-shadow-strong": "0 6px 22px " + alphaOf(primary, 0.16),
-        "--dpm-radius": "10px",
-        "--dpm-focus": "0 0 0 2px " + alphaOf(primary, 0.25),
+        "--dpb-header": primary,
+        "--dpb-header-soft": shade(primary, "white", 0.88),
+        "--dpb-shadow": "0 2px 12px " + alphaOf(primary, 0.1),
+        "--dpb-shadow-strong": "0 6px 22px " + alphaOf(primary, 0.16),
+        "--dpb-radius": "10px",
+        "--dpb-focus": "0 0 0 2px " + alphaOf(primary, 0.25),
       }
     }
     const localTheme = (cfg) => {
@@ -216,70 +216,70 @@ window.__ModuleLoader__.load({
     }
 
     const box = {
-      border: "0.5px solid var(--dpm-line, var(--dsw-alias-border-l2))",
-      borderRadius: "var(--dpm-radius, 8px)",
+      border: "0.5px solid var(--dpb-line, var(--dsw-alias-border-l2))",
+      borderRadius: "var(--dpb-radius, 8px)",
       padding: "12px 14px",
-      background: "var(--dpm-card, var(--dsw-alias-card-fill, transparent))",
-      boxShadow: "var(--dpm-shadow, none)",
+      background: "var(--dpb-card, var(--dsw-alias-card-fill, transparent))",
+      boxShadow: "var(--dpb-shadow, none)",
     }
-    const hint = { color: "var(--dpm-muted, var(--dsw-alias-label-tertiary))", fontSize: "11.5px", lineHeight: "17px" }
-    const cardSurface = "var(--dpm-card, var(--dsw-alias-card-fill, var(--dsw-alias-bg-layer-1, transparent)))"
-    // 卡片底色由 --dpm-card 决定（主题下调成白/浅色），文字必须跟着走 --dpm-text；
+    const hint = { color: "var(--dpb-muted, var(--dsw-alias-label-tertiary))", fontSize: "11.5px", lineHeight: "17px" }
+    const cardSurface = "var(--dpb-card, var(--dsw-alias-card-fill, var(--dsw-alias-bg-layer-1, transparent)))"
+    // 卡片底色由 --dpb-card 决定（主题下调成白/浅色），文字必须跟着走 --dpb-text；
     // 不指定的话会继承宿主 label-primary——暗色宿主里就是白字，落在白卡上等于看不见。
-    const label = { fontSize: "13px", lineHeight: "19px", color: "var(--dpm-text, var(--dsw-alias-label-primary))" }
+    const label = { fontSize: "13px", lineHeight: "19px", color: "var(--dpb-text, var(--dsw-alias-label-primary))" }
     const strong = { ...label, fontSize: "13px", fontWeight: 600, lineHeight: "20px" }
-    const btn = { height: "28px", padding: "0 12px", fontSize: "12.5px", borderRadius: "6px", cursor: "pointer", border: "1px solid var(--dpm-line, var(--dsw-alias-border-l2))", background: "transparent", color: "var(--dpm-text, var(--dsw-alias-label-primary))" }
-    const btnPrimary = { ...btn, background: "var(--dpm-primary, var(--dsw-alias-brand-primary, #3b6cf6))", borderColor: "transparent", color: "var(--dpm-on-primary, #fff)", fontWeight: 500 }
-    const input = { height: "26px", padding: "0 8px", fontSize: "12.5px", borderRadius: "6px", border: "1px solid var(--dpm-line, var(--dsw-alias-border-l2))", background: "var(--dpm-card-soft, transparent)", color: "var(--dpm-text, var(--dsw-alias-label-primary))", boxSizing: "border-box" }
-    const mono = { fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize: "11.5px", lineHeight: "17px", color: "var(--dpm-text, var(--dsw-alias-label-primary))" }
+    const btn = { height: "28px", padding: "0 12px", fontSize: "12.5px", borderRadius: "6px", cursor: "pointer", border: "1px solid var(--dpb-line, var(--dsw-alias-border-l2))", background: "transparent", color: "var(--dpb-text, var(--dsw-alias-label-primary))" }
+    const btnPrimary = { ...btn, background: "var(--dpb-primary, var(--dsw-alias-brand-primary, #3b6cf6))", borderColor: "transparent", color: "var(--dpb-on-primary, #fff)", fontWeight: 500 }
+    const input = { height: "26px", padding: "0 8px", fontSize: "12.5px", borderRadius: "6px", border: "1px solid var(--dpb-line, var(--dsw-alias-border-l2))", background: "var(--dpb-card-soft, transparent)", color: "var(--dpb-text, var(--dsw-alias-label-primary))", boxSizing: "border-box" }
+    const mono = { fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize: "11.5px", lineHeight: "17px", color: "var(--dpb-text, var(--dsw-alias-label-primary))" }
     const row = { display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }
-    const chip = { fontSize: "11px", padding: "1px 6px", borderRadius: "999px", border: "0.5px solid var(--dpm-line, var(--dsw-alias-border-l2))", color: "var(--dpm-muted, var(--dsw-alias-label-secondary))", background: "var(--dpm-card-soft, transparent)" }
+    const chip = { fontSize: "11px", padding: "1px 6px", borderRadius: "999px", border: "0.5px solid var(--dpb-line, var(--dsw-alias-border-l2))", color: "var(--dpb-muted, var(--dsw-alias-label-secondary))", background: "var(--dpb-card-soft, transparent)" }
     const chipBtn = { ...chip, cursor: "pointer", background: "transparent", fontFamily: "inherit" }
-    const chipOn = { ...chipBtn, color: "var(--dpm-accent-strong, var(--dpm-accent, #16C2C8))", borderColor: "var(--dpm-accent, #16C2C8)", background: "var(--dpm-accent-soft, transparent)", fontWeight: 600 }
+    const chipOn = { ...chipBtn, color: "var(--dpb-accent-strong, var(--dpb-accent, #16C2C8))", borderColor: "var(--dpb-accent, #16C2C8)", background: "var(--dpb-accent-soft, transparent)", fontWeight: 600 }
 
     // 通用尺寸适配：不再按「设置页 / 侧边栏 / 插件页签」各写一套像素，外层容器多宽就按容器宽度重排。
     // 用 CSS container query 而不是媒体查询：同一个插件可以同时嵌在插件页签的窄栏、设置页的大栏和侧边栏里，
-    // 只看视口宽度会把「窗口很宽、但所在栏很窄」的情况判错。所有面板共用 .dpm-root 这个容器。
+    // 只看视口宽度会把「窗口很宽、但所在栏很窄」的情况判错。所有面板共用 .dpb-root 这个容器。
     const ADAPTIVE_CSS = `
-.dpm-root, .dpm-root *, .dpm-root *::before, .dpm-root *::after { box-sizing: border-box; }
-.dpm-root { container-type: inline-size; width: 100%; max-width: 100%; min-width: 0; }
-.dpm-root .dpm-col { min-width: 0; width: 100%; max-width: 100%; }
-.dpm-root .dpm-panel { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
-.dpm-root .dpm-panel * { box-sizing: border-box; }
-.dpm-root .dpm-tabs { min-width: 0; max-width: 100%; }
-.dpm-root .dpm-tabs > * { flex-shrink: 0; max-width: 100%; }
-.dpm-root .dpm-tabs > span { flex-shrink: 1; min-width: 0; overflow-wrap: anywhere; }
-.dpm-root .dpm-tabs .dpm-env { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.dpm-root .dpm-tabs > button { white-space: nowrap; }
-.dpm-root .dpm-manager-row { min-width: 0; }
-.dpm-root .dpm-manager-main { min-width: 0; overflow-wrap: anywhere; }
-.dpm-root .dpm-manager-actions { min-width: 0; }
-.dpm-root .dpm-search { min-width: 0; }
-.dpm-root .dpm-search > * { min-width: 0; max-width: 100%; }
-.dpm-root .dpm-code { max-width: 100%; overflow-x: auto; }
+.dpb-root, .dpb-root *, .dpb-root *::before, .dpb-root *::after { box-sizing: border-box; }
+.dpb-root { container-type: inline-size; width: 100%; max-width: 100%; min-width: 0; }
+.dpb-root .dpb-col { min-width: 0; width: 100%; max-width: 100%; }
+.dpb-root .dpb-panel { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.dpb-root .dpb-panel * { box-sizing: border-box; }
+.dpb-root .dpb-tabs { min-width: 0; max-width: 100%; }
+.dpb-root .dpb-tabs > * { flex-shrink: 0; max-width: 100%; }
+.dpb-root .dpb-tabs > span { flex-shrink: 1; min-width: 0; overflow-wrap: anywhere; }
+.dpb-root .dpb-tabs .dpb-env { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.dpb-root .dpb-tabs > button { white-space: nowrap; }
+.dpb-root .dpb-manager-row { min-width: 0; }
+.dpb-root .dpb-manager-main { min-width: 0; overflow-wrap: anywhere; }
+.dpb-root .dpb-manager-actions { min-width: 0; }
+.dpb-root .dpb-search { min-width: 0; }
+.dpb-root .dpb-search > * { min-width: 0; max-width: 100%; }
+.dpb-root .dpb-code { max-width: 100%; overflow-x: auto; }
 @container (max-width: 760px) {
-  .dpm-root .dpm-col { padding-left: 0 !important; padding-right: 0 !important; }
-  .dpm-root .dpm-panel { padding: 10px !important; }
-  .dpm-root .dpm-tabs { gap: 6px !important; }
-  .dpm-root .dpm-tabs > * { order: 2; }
-  .dpm-root .dpm-tabs .dpm-env { order: 10; flex: 1 0 100%; margin-left: 0 !important; }
-  .dpm-root .dpm-search-plugin { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; }
-  .dpm-root .dpm-search-plugin > :last-child { grid-column: 1 / -1; text-align: left !important; }
-  .dpm-root .dpm-manager-row { flex-wrap: wrap; }
-  .dpm-root .dpm-manager-actions { justify-content: flex-start !important; max-width: 100% !important; flex: 1 1 100% !important; padding-left: 44px; }
-  .dpm-root .dpm-settings-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important; }
+  .dpb-root .dpb-col { padding-left: 0 !important; padding-right: 0 !important; }
+  .dpb-root .dpb-panel { padding: 10px !important; }
+  .dpb-root .dpb-tabs { gap: 6px !important; }
+  .dpb-root .dpb-tabs > * { order: 2; }
+  .dpb-root .dpb-tabs .dpb-env { order: 10; flex: 1 0 100%; margin-left: 0 !important; }
+  .dpb-root .dpb-search-plugin { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; }
+  .dpb-root .dpb-search-plugin > :last-child { grid-column: 1 / -1; text-align: left !important; }
+  .dpb-root .dpb-manager-row { flex-wrap: wrap; }
+  .dpb-root .dpb-manager-actions { justify-content: flex-start !important; max-width: 100% !important; flex: 1 1 100% !important; padding-left: 44px; }
+  .dpb-root .dpb-settings-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important; }
 }
 @container (max-width: 520px) {
-  .dpm-root .dpm-panel { padding: 8px !important; }
-  .dpm-root .dpm-tabs > button { font-size: 11.5px !important; padding: 3px 8px !important; }
-  .dpm-root .dpm-tabs > span { font-size: 11px !important; }
-    .dpm-root .dpm-search-plugin { grid-template-columns: minmax(0, 1fr) !important; }
-  .dpm-root .dpm-search-plugin > :last-child { grid-column: auto; }
-  .dpm-root .dpm-manager-actions { padding-left: 0; }
-  .dpm-root .dpm-settings-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .dpb-root .dpb-panel { padding: 8px !important; }
+  .dpb-root .dpb-tabs > button { font-size: 11.5px !important; padding: 3px 8px !important; }
+  .dpb-root .dpb-tabs > span { font-size: 11px !important; }
+    .dpb-root .dpb-search-plugin { grid-template-columns: minmax(0, 1fr) !important; }
+  .dpb-root .dpb-search-plugin > :last-child { grid-column: auto; }
+  .dpb-root .dpb-manager-actions { padding-left: 0; }
+  .dpb-root .dpb-settings-grid { grid-template-columns: minmax(0, 1fr) !important; }
 }
 `
-    const AdaptiveStyle = () => h("style", { "data-dpm-adaptive": "1" }, ADAPTIVE_CSS)
+    const AdaptiveStyle = () => h("style", { "data-dpb-adaptive": "1" }, ADAPTIVE_CSS)
     // 三处显示位（设置内 / 侧边栏 / 插件内页签）：各自独立开关，点一下立刻重挂载，不用重启。
     const PLACEMENT_KEYS = ["settings", "sidebar", "pluginsTab"]
     const placement = { value: { settings: true, sidebar: true, pluginsTab: false }, subs: new Set() }
@@ -374,7 +374,7 @@ window.__ModuleLoader__.load({
 
     function Switch(props) {
       return h("label", { title: props.title || undefined, style: { display: "inline-flex", gap: "6px", alignItems: "center", fontSize: "12.5px", cursor: props.disabled ? "not-allowed" : "pointer", opacity: props.disabled ? 0.45 : 1 } },
-        h("input", { type: "checkbox", checked: !!props.checked, disabled: !!props.disabled, style: { accentColor: "var(--dpm-accent, var(--dsw-alias-brand-primary, #16C2C8))", width: "14px", height: "14px" }, onChange: (e) => props.onChange(e.target.checked) }),
+        h("input", { type: "checkbox", checked: !!props.checked, disabled: !!props.disabled, style: { accentColor: "var(--dpb-accent, var(--dsw-alias-brand-primary, #16C2C8))", width: "14px", height: "14px" }, onChange: (e) => props.onChange(e.target.checked) }),
         props.label)
     }
 
@@ -393,7 +393,7 @@ window.__ModuleLoader__.load({
 
     function NagText(props) {
       if (!props.text) return null
-      return h("div", { style: { color: "var(--dpm-danger, #ff6b6b)", fontSize: "12px", lineHeight: "18px" } }, props.text)
+      return h("div", { style: { color: "var(--dpb-danger, #ff6b6b)", fontSize: "12px", lineHeight: "18px" } }, props.text)
     }
 
     // 强制项：开关照常显示（让人知道这项存在），但点不动——点一次弹红字。
@@ -408,7 +408,7 @@ window.__ModuleLoader__.load({
     }
 
     function Tag(props) {
-      return h("span", { style: { ...chip, color: props.color || chip.color, borderColor: props.color || "var(--dpm-line, var(--dsw-alias-border-l2))" } }, props.children)
+      return h("span", { style: { ...chip, color: props.color || chip.color, borderColor: props.color || "var(--dpb-line, var(--dsw-alias-border-l2))" } }, props.children)
     }
 
     function Notice(props) {
@@ -420,8 +420,8 @@ window.__ModuleLoader__.load({
       return h("div", {
         style: {
           ...box,
-          borderColor: props.tone === "warn" ? "var(--dpm-warn, #ffb020)" : props.tone === "bad" ? "var(--dpm-danger, #ff6b6b)" : "var(--dpm-line, var(--dsw-alias-border-l2))",
-          background: "var(--dpm-hover, var(--dsw-alias-bg-layer-2, transparent))",
+          borderColor: props.tone === "warn" ? "var(--dpb-warn, #ffb020)" : props.tone === "bad" ? "var(--dpb-danger, #ff6b6b)" : "var(--dpb-line, var(--dsw-alias-border-l2))",
+          background: "var(--dpb-hover, var(--dsw-alias-bg-layer-2, transparent))",
           fontSize: "12px",
           lineHeight: "18px",
           display: "flex",
@@ -439,7 +439,7 @@ window.__ModuleLoader__.load({
           style: {
             border: "none",
             background: "transparent",
-            color: "var(--dpm-muted, var(--dsw-alias-label-tertiary))",
+            color: "var(--dpb-muted, var(--dsw-alias-label-tertiary))",
             cursor: "pointer",
             fontSize: "14px",
             lineHeight: "16px",
@@ -488,18 +488,21 @@ window.__ModuleLoader__.load({
       const pct = Math.max(0, Math.min(100, Math.round(props.pct || 0)))
       // 自己画底色的地方（比如悬浮窗用附属色打底）可以传 track / tone 覆盖：默认还是主色→附属色的渐变
       const track = props.track || "rgba(127,163,245,.18)"
-      const fill = props.tone || "linear-gradient(90deg, var(--dpm-primary, var(--dsw-alias-brand-primary, #7FA3F5)) 0%, var(--dpm-accent, #16C2C8) 100%)"
+      const fill = props.tone || "linear-gradient(90deg, var(--dpb-primary, var(--dsw-alias-brand-primary, #7FA3F5)) 0%, var(--dpb-accent, #16C2C8) 100%)"
       return h("div", { style: { height: "6px", borderRadius: "99px", background: track, overflow: "hidden" } },
         h("div", { style: { width: pct + "%", height: "100%", borderRadius: "99px", transition: "width .25s ease", background: fill } }))
     }
 
     // 进度窗：可以拖，拖过的位置记在浏览器本地；没有任务时自动收起，只留一枚唤出按钮。
-    const DOCK_POS_KEY = "dsh-plugin-manager:dock-pos"
+    const DOCK_POS_KEY = "dsh-plugin-butler:dock-pos"
+    const LEGACY_DOCK_POS_KEY = "dsh-plugin-manager:dock-pos"
     // localStorage 里只存相对坐标（fx/fy，0~1），换窗口大小时按比例还原一次；
     // 界面上的位置一律用像素，并且不存任何「算出来的高度 / 要不要向上长」这类状态。
     function readDockPos() {
       try {
-        const raw = typeof localStorage !== "undefined" ? localStorage.getItem(DOCK_POS_KEY) : null
+        const raw = typeof localStorage !== "undefined"
+          ? (localStorage.getItem(DOCK_POS_KEY) || localStorage.getItem(LEGACY_DOCK_POS_KEY))
+          : null
         if (!raw) return null
         const parsed = JSON.parse(raw)
         if (!parsed || typeof parsed !== "object") return null
@@ -527,7 +530,10 @@ window.__ModuleLoader__.load({
     // 召回：把存在浏览器里的位置清掉，回到默认的右下角
     function clearDockPos() {
       try {
-        if (typeof localStorage !== 'undefined') localStorage.removeItem(DOCK_POS_KEY)
+        if (typeof localStorage !== 'undefined') {
+          localStorage.removeItem(DOCK_POS_KEY)
+          localStorage.removeItem(LEGACY_DOCK_POS_KEY)
+        }
       } catch { /* 清不掉也没关系，下一次拖动会覆盖 */ }
     }
     // DSH 顶栏 / 标签行大约占这么高：窗口别停在那上面，否则会盖住界面的按钮
@@ -656,12 +662,12 @@ window.__ModuleLoader__.load({
       }, [liveCount])
       const visible = !hidden && (pinned || liveCount > 0)
       // 悬浮窗整块用「附属色」打底（原生/经典模式跟着宿主或退成中性色），字用 on-accent 保证可读
-      const dockBg = "var(--dpm-accent, var(--dsw-alias-brand-primary, #16C2C8))"
-      const dockLine = "var(--dpm-accent-strong, var(--dsw-alias-brand-primary, #0E8F93))"
-      const dockInk = "var(--dpm-on-accent, #ffffff)"
+      const dockBg = "var(--dpb-accent, var(--dsw-alias-brand-primary, #16C2C8))"
+      const dockLine = "var(--dpb-accent-strong, var(--dsw-alias-brand-primary, #0E8F93))"
+      const dockInk = "var(--dpb-on-accent, #ffffff)"
       const dockSoft = { ...hint, color: dockInk, opacity: 0.88 }
       const dockChip = { ...chipBtn, color: dockInk, borderColor: "currentColor", background: "transparent" }
-      const dockRule = { borderTop: "0.5px solid var(--dpm-on-accent, #ffffff)", opacity: 0.28 }
+      const dockRule = { borderTop: "0.5px solid var(--dpb-on-accent, #ffffff)", opacity: 0.28 }
 
       // 有任务开跑就自己冒出来（之前手动收起的也一并放出来）
       useEffect(() => {
@@ -750,7 +756,7 @@ window.__ModuleLoader__.load({
           border: "0.5px solid " + dockLine,
           background: dockBg,
           color: dockInk,
-          boxShadow: "var(--dpm-shadow-strong, 0 6px 18px rgba(0,0,0,.28))",
+          boxShadow: "var(--dpb-shadow-strong, 0 6px 18px rgba(0,0,0,.28))",
           cursor: pos ? "grab" : "pointer",
           fontSize: "12px",
           touchAction: "none",
@@ -763,8 +769,8 @@ window.__ModuleLoader__.load({
           ref: pillRef,
           style: summonStyle,
           title: liveCount
-            ? "打开插件管理进度窗（进行中 " + running.length + " 个" + (pausedJobs.length ? "、等决定 " + pausedJobs.length + " 个" : "") + "；按住可以拖到别处）"
-            : "打开插件管理进度窗（按住可以拖到别处）",
+            ? "打开插件管家进度窗（进行中 " + running.length + " 个" + (pausedJobs.length ? "、等决定 " + pausedJobs.length + " 个" : "") + "；按住可以拖到别处）"
+            : "打开插件管家进度窗（按住可以拖到别处）",
           onPointerDown: (event) => startDrag(event, pillRef.current, true),
           onPointerMove: moveDrag,
           onPointerUp: endPillDrag,
@@ -855,11 +861,11 @@ window.__ModuleLoader__.load({
           overflow: "auto",
           boxSizing: "border-box",
           padding: "10px 12px",
-          borderRadius: "var(--dpm-radius, 10px)",
+          borderRadius: "var(--dpb-radius, 10px)",
           border: "0.5px solid " + dockLine,
           background: dockBg,
           color: dockInk,
-          boxShadow: "var(--dpm-shadow-strong, 0 10px 30px rgba(0,0,0,.35))",
+          boxShadow: "var(--dpb-shadow-strong, 0 10px 30px rgba(0,0,0,.35))",
           display: "flex",
           flexDirection: "column",
           gap: "7px",
@@ -899,11 +905,11 @@ window.__ModuleLoader__.load({
         current ? h(ProgressBar, {
           pct: headPct,
           track: "rgba(255,255,255,.3)",
-          tone: current.status === "failed" ? "var(--dpm-danger, #ff6b6b)" : current.status === "cancelled" ? "rgba(255,255,255,.55)" : "var(--dpm-on-accent, #ffffff)",
+          tone: current.status === "failed" ? "var(--dpb-danger, #ff6b6b)" : current.status === "cancelled" ? "rgba(255,255,255,.55)" : "var(--dpb-on-accent, #ffffff)",
         }) : null,
         open
           ? (jobs.length === 0
-            ? h("div", { style: dockSoft }, "还没有插件管理任务。开始一个就会出现在这里。")
+            ? h("div", { style: dockSoft }, "还没有插件管家任务。开始一个就会出现在这里。")
             : h("div", { style: { display: "flex", flexDirection: "column", gap: "8px", marginTop: "2px" } },
               h("div", { style: { ...dockSoft, fontSize: "10.5px", display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center" } },
                 h("span", null, "共 " + jobs.length + " 条"),
@@ -922,12 +928,12 @@ window.__ModuleLoader__.load({
                   ? h("div", { style: { display: "flex", flexDirection: "column", gap: "1px" } },
                     job.steps.map((step) => {
                       const mark = step.state === "done" ? "✓" : step.state === "running" ? "◐" : step.state === "failed" ? "✗" : step.state === "cancelled" ? "–" : "·"
-                      const tone = step.state === "failed" ? "var(--dpm-danger, #ff9b9b)" : step.state === "done" ? dockInk : step.state === "running" ? dockInk : "rgba(255,255,255,.72)"
+                      const tone = step.state === "failed" ? "var(--dpb-danger, #ff9b9b)" : step.state === "done" ? dockInk : step.state === "running" ? dockInk : "rgba(255,255,255,.72)"
                       return h("div", { key: step.key || step.label, style: { ...hint, fontSize: "11px", color: tone } }, mark + " " + (step.label || "") + (step.note ? "：" + step.note : ""))
                     }))
                   : null,
                 job.risk && job.status === "paused"
-                  ? h("div", { style: { ...hint, color: "var(--dpm-danger, #ff9b9b)", display: "flex", flexDirection: "column", gap: "2px" } },
+                  ? h("div", { style: { ...hint, color: "var(--dpb-danger, #ff9b9b)", display: "flex", flexDirection: "column", gap: "2px" } },
                     h("div", null, "检测到风险：高 " + (job.risk.high || 0) + " · 中 " + (job.risk.medium || 0) + " · 低 " + (job.risk.low || 0)),
                     h("div", { style: { fontSize: "10.5px" } }, job.risk.message || ""),
                     job.risk.groups && job.risk.groups.length
@@ -938,17 +944,17 @@ window.__ModuleLoader__.load({
                 job.status === "running" || job.status === "paused" ? h(ProgressBar, {
                   pct: job.pct,
                   track: "rgba(255,255,255,.3)",
-                  tone: job.status === "failed" || job.status === "paused" ? "var(--dpm-danger, #ff6b6b)" : job.status === "cancelled" ? "rgba(255,255,255,.55)" : "var(--dpm-on-accent, #ffffff)",
+                  tone: job.status === "failed" || job.status === "paused" ? "var(--dpb-danger, #ff6b6b)" : job.status === "cancelled" ? "rgba(255,255,255,.55)" : "var(--dpb-on-accent, #ffffff)",
                 }) : null,
                 h("div", { style: { display: "flex", flexWrap: "wrap", gap: "6px" } },
                   job.status === "running" ? h("button", { style: { ...dockChip }, onClick: () => stop(job.id) }, "终止") : null,
                   job.canAck
-                    ? h("button", { style: { ...dockChip, fontWeight: 600, borderColor: "var(--dpm-danger, #ff6b6b)" }, title: "忽略风险，在同一个任务里接着跑完", onClick: () => ack(job.id) }, "我知道在干什么")
+                    ? h("button", { style: { ...dockChip, fontWeight: 600, borderColor: "var(--dpb-danger, #ff6b6b)" }, title: "忽略风险，在同一个任务里接着跑完", onClick: () => ack(job.id) }, "我知道在干什么")
                     : null,
                   job.status !== "running" && job.status !== "paused"
                     ? h("button", { style: { ...dockChip, opacity: 0.85 }, title: "从列表里删掉这条记录", onClick: () => dismiss(job.id) }, job.status === "failed" ? "我已知晓" : "删除该进程")
                     : null,
-                  job.error && job.status !== "paused" ? h("span", { style: { ...dockSoft, color: "var(--dpm-warn, #ffe08a)" } }, job.error) : null)))))
+                  job.error && job.status !== "paused" ? h("span", { style: { ...dockSoft, color: "var(--dpb-warn, #ffe08a)" } }, job.error) : null)))))
           : h("div", { style: { ...dockSoft, fontSize: "10.5px" } },
             (running.length ? running.length + " 个任务进行中 · " : "") + (pausedJobs.length && !running.length ? pausedJobs.length + " 个任务等你确认 · " : "") + "按住标题能拖动，点标题展开看详情、也能中途终止"),
         dockMsg
@@ -957,7 +963,7 @@ window.__ModuleLoader__.load({
             h("button", { style: { ...dockChip, marginLeft: "auto" }, onClick: () => setDockMsg("") }, "知道了"))
           : null)
     }
-    // ===== [区块] 插件管理：本机已装插件的列表 / 启用禁用 / 更新 / 重装 =====
+    // ===== [区块] 插件管家：本机已装插件的列表 / 启用禁用 / 更新 / 重装 =====
     // 数据是「已装插件 + 插件市场那份状态」：装了市场就与市场同步（停用名单是同一份），
     // 没装市场也能开关（退回配置层的 disabled）。只在下一启动生效，不做热挂载。
     const managerUi = { value: { loaded: false, at: 0, tab: "all", query: "", data: null, collapsed: {} } }
@@ -1684,8 +1690,8 @@ window.__ModuleLoader__.load({
         style: {
           ...chipBtn,
           padding: "2px 8px",
-          ...(opts && opts.primary ? { color: "var(--dpm-primary, #4C7DF0)", borderColor: "var(--dpm-primary, #4C7DF0)" } : null),
-          ...(opts && opts.danger ? { color: "var(--dpm-danger, #ff6b6b)", borderColor: "var(--dpm-danger, #ff6b6b)" } : null),
+          ...(opts && opts.primary ? { color: "var(--dpb-primary, #4C7DF0)", borderColor: "var(--dpb-primary, #4C7DF0)" } : null),
+          ...(opts && opts.danger ? { color: "var(--dpb-danger, #ff6b6b)", borderColor: "var(--dpb-danger, #ff6b6b)" } : null),
         },
         title: (opts && opts.title) || "",
         disabled: Boolean(opts && opts.disabled),
@@ -1700,9 +1706,9 @@ window.__ModuleLoader__.load({
           height: "20px",
           padding: "0 7px",
           borderRadius: "999px",
-          border: "0.5px solid var(--dpm-line, var(--dsw-alias-border-l2))",
+          border: "0.5px solid var(--dpb-line, var(--dsw-alias-border-l2))",
           background: "transparent",
-          color: opts && opts.danger ? "var(--dpm-muted, var(--dsw-alias-label-secondary))" : "var(--dpm-muted, var(--dsw-alias-label-secondary))",
+          color: opts && opts.danger ? "var(--dpb-muted, var(--dsw-alias-label-secondary))" : "var(--dpb-muted, var(--dsw-alias-label-secondary))",
           fontSize: "11px",
           lineHeight: "18px",
           fontFamily: "inherit",
@@ -1716,11 +1722,11 @@ window.__ModuleLoader__.load({
 
       const managerRow = (item, nested) => h("div", {
         key: (nested ? "sub-" : "row-") + item.name,
-        className: "dpm-manager-row",
+        className: "dpb-manager-row",
         style: {
           display: "flex", gap: "10px", alignItems: "flex-start",
           padding: "7px 2px 7px " + (nested ? "9px" : "2px"),
-          borderTop: nested ? "0.5px dashed var(--dpm-line, var(--dsw-alias-border-l2))" : "0.5px solid var(--dpm-line, var(--dsw-alias-border-l2))",
+          borderTop: nested ? "0.5px dashed var(--dpb-line, var(--dsw-alias-border-l2))" : "0.5px solid var(--dpb-line, var(--dsw-alias-border-l2))",
           opacity: item.enabled ? 1 : 0.62,
         },
       },
@@ -1735,22 +1741,22 @@ window.__ModuleLoader__.load({
           : h("div", {
             style: {
               width: "34px", height: "34px", borderRadius: "8px", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center",
-              fontSize: "15px", fontWeight: 600, color: "var(--dpm-on-primary, #fff)",
-              background: item.hasUpdate ? "linear-gradient(135deg,var(--dpm-warn, #ffb36b),var(--dpm-warn, #ff7a59))" : item.enabled ? "linear-gradient(135deg,var(--dpm-primary, var(--dsw-alias-brand-primary, #7FA3F5)),var(--dpm-primary, #4C7DF0))" : "linear-gradient(135deg,var(--dpm-muted, #b9bec9),var(--dpm-muted, var(--dsw-alias-label-tertiary, #8b8f99)))",
+              fontSize: "15px", fontWeight: 600, color: "var(--dpb-on-primary, #fff)",
+              background: item.hasUpdate ? "linear-gradient(135deg,var(--dpb-warn, #ffb36b),var(--dpb-warn, #ff7a59))" : item.enabled ? "linear-gradient(135deg,var(--dpb-primary, var(--dsw-alias-brand-primary, #7FA3F5)),var(--dpb-primary, #4C7DF0))" : "linear-gradient(135deg,var(--dpb-muted, #b9bec9),var(--dpb-muted, var(--dsw-alias-label-tertiary, #8b8f99)))",
             },
           }, pluginInitial(item)),
-        h("div", { className: "dpm-manager-main", style: { flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "2px" } },
+        h("div", { className: "dpb-manager-main", style: { flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "2px" } },
           h("div", { style: { display: "flex", gap: "6px", alignItems: "baseline", flexWrap: "wrap" } },
             h("span", { style: { ...strong, fontSize: "13.5px" } }, item.title || item.name),
             item.title ? h("span", { style: hint }, "| " + item.name) : null,
-            h("span", { style: { ...mono, color: item.hasUpdate ? "var(--dpm-warn, #ff9b52)" : "var(--dpm-muted, var(--dsw-alias-label-tertiary))" } }, item.version || "?"),
-            item.hasUpdate ? h("span", { style: { color: "var(--dpm-warn, #ff9b52)", fontSize: "12px" }, title: "插件市场目录里的最新版" }, "↑ " + item.latestVersion) : null,
+            h("span", { style: { ...mono, color: item.hasUpdate ? "var(--dpb-warn, #ff9b52)" : "var(--dpb-muted, var(--dsw-alias-label-tertiary))" } }, item.version || "?"),
+            item.hasUpdate ? h("span", { style: { color: "var(--dpb-warn, #ff9b52)", fontSize: "12px" }, title: "插件市场目录里的最新版" }, "↑ " + item.latestVersion) : null,
             Array.isArray(item.issues) && item.issues.length > 0
               ? item.issues.map((issue) => h("span", {
                 key: "issue-" + item.name + "-" + issue.code + "-" + ((issue.dependency && issue.dependency.peer) || ""),
                 style: {
                   fontSize: "11px", lineHeight: "18px", padding: "0 7px", borderRadius: "999px",
-                  color: "var(--dpm-on-danger, #fff)", background: "var(--dpm-danger, #e5484d)", border: "1px solid var(--dpm-danger, #e5484d)",
+                  color: "var(--dpb-on-danger, #fff)", background: "var(--dpb-danger, #e5484d)", border: "1px solid var(--dpb-danger, #e5484d)",
                   whiteSpace: "normal", wordBreak: "break-word",
                 },
                 title: (issue.message || "") + (issue.suggestion ? "\n建议：" + issue.suggestion : ""),
@@ -1758,33 +1764,33 @@ window.__ModuleLoader__.load({
             // 停用的插件照样出现在「可更新」里，但默认不参与一键更新：行上直接标出来，
             // 免得用户以为它被藏了，或者反过来以为一键更新会动它。
             item.hasUpdate && item.enabled === false
-              ? h("span", { style: { color: "var(--dpm-muted, var(--dsw-alias-label-tertiary))", fontSize: "11px" }, title: "停用的插件不参与一键更新；要升它就在这一行点「更新」" }, "· 不参与批量")
+              ? h("span", { style: { color: "var(--dpb-muted, var(--dsw-alias-label-tertiary))", fontSize: "11px" }, title: "停用的插件不参与一键更新；要升它就在这一行点「更新」" }, "· 不参与批量")
               : null,
             childrenOf(item.name).length
               ? h("button", {
                 type: "button",
                 title: subFold[item.name] ? "收起这 " + childrenOf(item.name).length + " 个子包（它们只是随父包装进来的内部组件）" : "展开这 " + childrenOf(item.name).length + " 个子包（它们只是随父包装进来的内部组件）",
                 onClick: () => setSubFold({ ...subFold, [item.name]: !subFold[item.name] }),
-                style: { ...chipBtn, padding: "0 6px", fontSize: "11.5px", color: "var(--dpm-primary, #4C7DF0)", borderColor: "var(--dpm-line, var(--dpm-line, var(--dsw-alias-border-l2)))" },
+                style: { ...chipBtn, padding: "0 6px", fontSize: "11.5px", color: "var(--dpb-primary, #4C7DF0)", borderColor: "var(--dpb-line, var(--dpb-line, var(--dsw-alias-border-l2)))" },
               }, (subFold[item.name] ? "▾ " : "▸ ") + "子包 " + childrenOf(item.name).length)
               : null),
           h("div", { style: { display: "flex", gap: "5px", flexWrap: "wrap", alignItems: "center" } },
             h("span", {
               // 停用要说清是哪一层关的：市场名单 / 配置层 cordis.patch.yml，排查时省得猜
               title: item.enabled ? (item.hostManaged ? "宿主插件管理：已启用" : "") : item.bundleDisabled ? "停用原因：不在 dsh.profile.bundles 里（宿主不会加载它）" : item.configDisabled ? "停用原因：配置层 cordis.patch.yml 的 disabled: true" : "停用原因：插件市场的停用名单",
-            }, chipTag(item.enabled ? "启用" : "禁用", item.enabled ? "var(--dpm-ok, var(--dsw-alias-state-success-primary, #2bb673))" : "var(--dpm-muted, var(--dsw-alias-label-tertiary, #8b8f99))")),
+            }, chipTag(item.enabled ? "启用" : "禁用", item.enabled ? "var(--dpb-ok, var(--dsw-alias-state-success-primary, #2bb673))" : "var(--dpb-muted, var(--dsw-alias-label-tertiary, #8b8f99))")),
             item.source === "market"
-              ? chipTag("市场", "var(--dpm-primary, #4C7DF0)")
+              ? chipTag("市场", "var(--dpb-primary, #4C7DF0)")
               : item.source === "npm"
-                ? h("span", { title: "npm 上装的，但插件市场没有记录这条（不会跟着市场更新）" }, chipTag("npm", "var(--dpm-muted, var(--dsw-alias-label-tertiary, #8b8f99))"))
+                ? h("span", { title: "npm 上装的，但插件市场没有记录这条（不会跟着市场更新）" }, chipTag("npm", "var(--dpb-muted, var(--dsw-alias-label-tertiary, #8b8f99))"))
                 : item.source === "git"
-                  ? h("span", { title: "git 装的（" + (item.installSpec || "") + "）：不按市场版本更新，要用 git 那套拉新" }, chipTag("Git", "var(--dpm-muted, var(--dsw-alias-label-tertiary, #8b8f99))"))
-                  : h("span", { title: "本地/压缩包装的（" + (item.installSpec || "file:/link:") + "），不会跟着市场更新" }, chipTag("本地", "var(--dpm-muted, var(--dsw-alias-label-tertiary, #8b8f99))")),
-            item.isDirect === false ? chipTag("子包 · 跟随 " + (item.transitiveOf || "父插件"), "var(--dpm-warn, #ffb020)") : null,
-            item.isOrphan ? chipTag("残留包", "var(--dpm-warn, #ffb020)") : null,
+                  ? h("span", { title: "git 装的（" + (item.installSpec || "") + "）：不按市场版本更新，要用 git 那套拉新" }, chipTag("Git", "var(--dpb-muted, var(--dsw-alias-label-tertiary, #8b8f99))"))
+                  : h("span", { title: "本地/压缩包装的（" + (item.installSpec || "file:/link:") + "），不会跟着市场更新" }, chipTag("本地", "var(--dpb-muted, var(--dsw-alias-label-tertiary, #8b8f99))")),
+            item.isDirect === false ? chipTag("子包 · 跟随 " + (item.transitiveOf || "父插件"), "var(--dpb-warn, #ffb020)") : null,
+            item.isOrphan ? chipTag("残留包", "var(--dpb-warn, #ffb020)") : null,
             item.hasConfig ? chipTag("有配置", "") : null),
           item.description ? h("div", { style: { ...hint, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, item.description) : null),
-        h("div", { className: "dpm-manager-actions", style: { display: "flex", gap: "4px", flexWrap: "wrap", justifyContent: "flex-end", maxWidth: compact ? "150px" : "240px" } },
+        h("div", { className: "dpb-manager-actions", style: { display: "flex", gap: "4px", flexWrap: "wrap", justifyContent: "flex-end", maxWidth: compact ? "150px" : "240px" } },
           item.followParent === true
             ? h("span", { style: { ...hint, alignSelf: "center" } }, item.staleVersion ? "随主包更新（有新版 " + item.latestVersion + "）" : "随主包更新")
             : null,
@@ -1800,7 +1806,7 @@ window.__ModuleLoader__.load({
         return h("div", { key: "blk-" + item.name, style: { display: "flex", flexDirection: "column" } },
           managerRow(item),
           open
-            ? h("div", { style: { display: "flex", flexDirection: "column", paddingLeft: "12px", marginLeft: "24px", borderLeft: "2px solid var(--dpm-line, rgba(128,128,128,0.25))" } },
+            ? h("div", { style: { display: "flex", flexDirection: "column", paddingLeft: "12px", marginLeft: "24px", borderLeft: "2px solid var(--dpb-line, rgba(128,128,128,0.25))" } },
               kids.map((child) => managerRow(child, true)))
             : null)
       }
@@ -1809,13 +1815,13 @@ window.__ModuleLoader__.load({
         style: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.38)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 4000 },
         onClick: (event) => { if (event && event.target === event.currentTarget) setAskBulk(null) },
       },
-        h("div", { style: { width: "min(460px, 92vw)", background: "var(--dpm-card, var(--dsw-alias-bg-layer-1, #fff))", color: "var(--dpm-text, var(--dsw-alias-label-primary))", border: "0.5px solid var(--dpm-line, var(--dsw-alias-border-l2))", borderRadius: "10px", padding: "16px", display: "flex", flexDirection: "column", gap: "10px", boxShadow: "0 12px 32px rgba(0,0,0,0.22)" } },
+        h("div", { style: { width: "min(460px, 92vw)", background: "var(--dpb-card, var(--dsw-alias-bg-layer-1, #fff))", color: "var(--dpb-text, var(--dsw-alias-label-primary))", border: "0.5px solid var(--dpb-line, var(--dsw-alias-border-l2))", borderRadius: "10px", padding: "16px", display: "flex", flexDirection: "column", gap: "10px", boxShadow: "0 12px 32px rgba(0,0,0,0.22)" } },
           h("div", { style: strong }, "一键更新 " + askBulk.names.length + " 个插件"),
           h("div", { style: hint }, "只更新启用中且能按市场版本装的那几个；不卸载、不动配置，装完要重启 DSH 才生效。"),
           h("div", { style: { display: "flex", flexDirection: "column", gap: "2px", maxHeight: "220px", overflowY: "auto" } },
             items.filter((item) => askBulk.names.includes(item.name)).map((item) => h("div", { key: "bulk-" + item.name, style: { display: "flex", gap: "8px", alignItems: "baseline", fontSize: "12px" } },
               h("span", { style: { ...mono, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" } }, item.name),
-              h("span", { style: { ...hint, color: "var(--dpm-warn, #ff9b52)" } }, (item.version || "?") + " → " + (item.latestVersion || "最新"))))),
+              h("span", { style: { ...hint, color: "var(--dpb-warn, #ff9b52)" } }, (item.version || "?") + " → " + (item.latestVersion || "最新"))))),
           bulkSkipped.length
             ? h("div", { style: hint }, "这次不动：" + bulkSkipped.map((item) => item.name + (item.installSpec ? "（按路径装）" : "（已停用）")).join("、"))
             : null,
@@ -1829,8 +1835,8 @@ window.__ModuleLoader__.load({
         onClick: () => setZoomIcon(null),
       },
         h("div", { style: { display: "flex", flexDirection: "column", gap: "8px", alignItems: "center" } },
-          h("img", { src: zoomIcon.dataUrl, alt: zoomIcon.name, style: { maxWidth: "min(70vw, 560px)", maxHeight: "70vh", borderRadius: "12px", background: "var(--dpm-card, var(--dsw-alias-bg-base, #fff))", padding: "8px" } }),
-          h("span", { style: { color: "var(--dpm-on-primary, #fff)", fontSize: "12.5px" } }, zoomIcon.name + " · 点任意处关闭")))
+          h("img", { src: zoomIcon.dataUrl, alt: zoomIcon.name, style: { maxWidth: "min(70vw, 560px)", maxHeight: "70vh", borderRadius: "12px", background: "var(--dpb-card, var(--dsw-alias-bg-base, #fff))", padding: "8px" } }),
+          h("span", { style: { color: "var(--dpb-on-primary, #fff)", fontSize: "12.5px" } }, zoomIcon.name + " · 点任意处关闭")))
         : null
 
       // 插件问题详情弹窗：按有问题插件展示该插件自身的问题，每项右侧可立即禁用
@@ -1840,8 +1846,8 @@ window.__ModuleLoader__.load({
       },
         h("div", {
           style: {
-            width: "min(600px, 94vw)", maxHeight: "86vh", background: "var(--dpm-card, var(--dsw-alias-bg-layer-1, #fff))",
-            color: "var(--dpm-text, var(--dsw-alias-label-primary))", border: "0.5px solid var(--dpm-line, var(--dsw-alias-border-l2))",
+            width: "min(600px, 94vw)", maxHeight: "86vh", background: "var(--dpb-card, var(--dsw-alias-bg-layer-1, #fff))",
+            color: "var(--dpb-text, var(--dsw-alias-label-primary))", border: "0.5px solid var(--dpb-line, var(--dsw-alias-border-l2))",
             borderRadius: "10px", padding: "16px", display: "flex", flexDirection: "column", gap: "10px", boxShadow: "0 12px 32px rgba(0,0,0,0.26)", minHeight: 0,
           },
         },
@@ -1860,7 +1866,7 @@ window.__ModuleLoader__.load({
                 return h("div", {
                   key: "dep-" + plugin.name,
                   style: {
-                    border: "1px solid var(--dpm-line, var(--dsw-alias-border-l2))", borderRadius: "8px", padding: "9px 10px",
+                    border: "1px solid var(--dpb-line, var(--dsw-alias-border-l2))", borderRadius: "8px", padding: "9px 10px",
                     display: "flex", gap: "8px", alignItems: "flex-start", justifyContent: "space-between",
                   },
                 },
@@ -1870,7 +1876,7 @@ window.__ModuleLoader__.load({
                       plugin.title && plugin.title !== plugin.name ? h("span", { style: hint }, "| " + plugin.name) : null,
                       h("span", { style: mono }, plugin.version || "")),
                     plugin.issues.map((issue, index) => {
-                      const color = issue.severity === "warn" ? "var(--dpm-warn, #b45309)" : "var(--dpm-danger, #e5484d)"
+                      const color = issue.severity === "warn" ? "var(--dpb-warn, #b45309)" : "var(--dpb-danger, #e5484d)"
                       return h("div", {
                         key: plugin.name + "-issue-" + index,
                         style: { display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap", fontSize: "12px" },
@@ -1878,7 +1884,7 @@ window.__ModuleLoader__.load({
                         h("span", {
                           style: {
                             fontSize: "11px", lineHeight: "18px", padding: "0 7px", borderRadius: "999px",
-                            color: "var(--dpm-on-danger, #fff)", background: color, whiteSpace: "nowrap",
+                            color: "var(--dpb-on-danger, #fff)", background: color, whiteSpace: "nowrap",
                           },
                         }, issue.label),
                         issue.text ? h("span", { style: { wordBreak: "break-word" } }, issue.text) : null,
@@ -1901,7 +1907,7 @@ window.__ModuleLoader__.load({
         style: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.38)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 4000 },
         onClick: (event) => { if (event && event.target === event.currentTarget) setAsk(null) },
       },
-        h("div", { style: { width: "min(440px, 92vw)", background: "var(--dpm-card, var(--dsw-alias-bg-layer-1, #fff))", color: "var(--dpm-text, var(--dsw-alias-label-primary))", border: "0.5px solid var(--dpm-line, var(--dsw-alias-border-l2))", borderRadius: "10px", padding: "16px", display: "flex", flexDirection: "column", gap: "10px", boxShadow: "0 12px 32px rgba(0,0,0,0.22)" } },
+        h("div", { style: { width: "min(440px, 92vw)", background: "var(--dpb-card, var(--dsw-alias-bg-layer-1, #fff))", color: "var(--dpb-text, var(--dsw-alias-label-primary))", border: "0.5px solid var(--dpb-line, var(--dsw-alias-border-l2))", borderRadius: "10px", padding: "16px", display: "flex", flexDirection: "column", gap: "10px", boxShadow: "0 12px 32px rgba(0,0,0,0.22)" } },
           h("div", { style: strong }, "重装 " + (ask.item.title || ask.item.name)),
           h("div", { style: hint }, "会先卸载再安装（和插件市场装的是同一条路），做完要重启 DSH 才生效。"),
           h("div", { style: row },
@@ -1939,8 +1945,8 @@ window.__ModuleLoader__.load({
         },
           h("div", {
             style: {
-              width: "min(680px, 95vw)", maxHeight: "88vh", background: "var(--dpm-card, var(--dsw-alias-bg-layer-1, #fff))",
-              color: "var(--dpm-text, var(--dsw-alias-label-primary))", border: "0.5px solid var(--dpm-line, var(--dsw-alias-border-l2))",
+              width: "min(680px, 95vw)", maxHeight: "88vh", background: "var(--dpb-card, var(--dsw-alias-bg-layer-1, #fff))",
+              color: "var(--dpb-text, var(--dsw-alias-label-primary))", border: "0.5px solid var(--dpb-line, var(--dsw-alias-border-l2))",
               borderRadius: "10px", padding: "16px", display: "flex", flexDirection: "column", gap: "10px",
               boxShadow: "0 12px 32px rgba(0,0,0,0.26)", minHeight: 0,
             },
@@ -1981,9 +1987,9 @@ window.__ModuleLoader__.load({
                       onClick: () => { setActiveGroup(name); setAddChoice(""); setRenaming(""); setGroupErr("") },
                       style: {
                         textAlign: "left", padding: "6px 8px", borderRadius: "7px", cursor: "pointer", fontFamily: "inherit", fontSize: "12.5px",
-                        border: active ? "1px solid var(--dpm-primary, #4C7DF0)" : "0.5px solid var(--dpm-line, var(--dsw-alias-border-l2))",
-                        background: active ? "color-mix(in srgb, var(--dpm-primary, #4C7DF0) 12%, transparent)" : "transparent",
-                        color: "var(--dpm-text, var(--dsw-alias-label-primary))",
+                        border: active ? "1px solid var(--dpb-primary, #4C7DF0)" : "0.5px solid var(--dpb-line, var(--dsw-alias-border-l2))",
+                        background: active ? "color-mix(in srgb, var(--dpb-primary, #4C7DF0) 12%, transparent)" : "transparent",
+                        color: "var(--dpb-text, var(--dsw-alias-label-primary))",
                       },
                     }, name + " · " + count)
                   }))
@@ -2025,7 +2031,7 @@ window.__ModuleLoader__.load({
                                 title: "从「" + current + "」移出",
                                 disabled: Boolean(groupBusy),
                                 onClick: () => runGroupCmd({ action: "set-members", name: current, members: members.filter((name) => name !== member) }, "已把 " + member + " 移出「" + current + "」"),
-                                style: { border: "none", background: "transparent", cursor: "pointer", padding: "0 1px", color: "var(--dpm-danger, #e5484d)", fontFamily: "inherit", fontSize: "12px" },
+                                style: { border: "none", background: "transparent", cursor: "pointer", padding: "0 1px", color: "var(--dpb-danger, #e5484d)", fontFamily: "inherit", fontSize: "12px" },
                               }, "×"))
                           })),
                       missing.length
@@ -2053,7 +2059,7 @@ window.__ModuleLoader__.load({
 
       return h("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } },
         h("div", { style: row },
-          h("div", { style: { ...strong, fontSize: compact ? "13px" : "14px" } }, "插件管理"),
+          h("div", { style: { ...strong, fontSize: compact ? "13px" : "14px" } }, "插件管家"),
           data ? h("span", { style: hint }, (data.marketPresent ? "与插件市场同一份停用名单 · 共 " : "没装插件市场：停用写配置层 · 共 ") + counts.all + " 个" + (Number(counts.subPackages || 0) > 0 ? "（另有 " + counts.subPackages + " 个子包随主插件，不计入）" : "")) : h("span", { style: hint }, "读取中…")),
         h("input", {
           type: "search",
@@ -2073,9 +2079,9 @@ window.__ModuleLoader__.load({
             onClick: () => setTab(entry.id),
             style: {
               height: "26px", padding: "0 12px", borderRadius: "999px", cursor: "pointer", fontFamily: "inherit", fontSize: "12.5px",
-              border: tab === entry.id ? "1px solid transparent" : "0.5px solid var(--dpm-line, var(--dsw-alias-border-l2))",
-              background: tab === entry.id ? "var(--dpm-primary, #2f6bf3)" : "transparent",
-              color: tab === entry.id ? "var(--dpm-on-primary, #fff)" : "var(--dpm-muted, var(--dsw-alias-label-secondary))",
+              border: tab === entry.id ? "1px solid transparent" : "0.5px solid var(--dpb-line, var(--dsw-alias-border-l2))",
+              background: tab === entry.id ? "var(--dpb-primary, #2f6bf3)" : "transparent",
+              color: tab === entry.id ? "var(--dpb-on-primary, #fff)" : "var(--dpb-muted, var(--dsw-alias-label-secondary))",
               fontWeight: tab === entry.id ? 600 : 400,
             },
           }, entry.label + " (" + tabCount(entry.id) + ")")),
@@ -2083,7 +2089,7 @@ window.__ModuleLoader__.load({
             type: "button",
             style: {
               height: "26px", padding: "0 10px", borderRadius: "999px", cursor: "pointer", fontFamily: "inherit", fontSize: "12.5px",
-              color: "var(--dpm-primary, #2f6bf3)", border: "1px solid var(--dpm-primary, #2f6bf3)", background: groupMgr ? "color-mix(in srgb, var(--dpm-primary, #2f6bf3) 12%, transparent)" : "transparent",
+              color: "var(--dpb-primary, #2f6bf3)", border: "1px solid var(--dpb-primary, #2f6bf3)", background: groupMgr ? "color-mix(in srgb, var(--dpb-primary, #2f6bf3) 12%, transparent)" : "transparent",
             },
             title: "新建 / 重命名 / 删除分组，调整成员；与插件市场的分组双向同步",
             onClick: () => { setGroupMgr((prev) => !prev); setGroupErr(""); setGroupNotice(""); load(true) },
@@ -2094,8 +2100,8 @@ window.__ModuleLoader__.load({
                 type: "button",
                 style: {
                   height: "26px", padding: "0 10px", borderRadius: "999px", cursor: checking ? "default" : "pointer",
-                  fontFamily: "inherit", fontSize: "12.5px", color: "var(--dpm-primary, #2f6bf3)",
-                  border: "1px solid var(--dpm-primary, #2f6bf3)", background: "transparent",
+                  fontFamily: "inherit", fontSize: "12.5px", color: "var(--dpb-primary, #2f6bf3)",
+                  border: "1px solid var(--dpb-primary, #2f6bf3)", background: "transparent",
                 },
                 disabled: checking,
                 title: "让插件市场目录重新对一次版本（页面第一次打开时也会自动查一次）",
@@ -2107,7 +2113,7 @@ window.__ModuleLoader__.load({
                   style: {
                     height: "26px", padding: "0 12px", borderRadius: "999px", cursor: pending.bulk ? "default" : "pointer",
                     fontFamily: "inherit", fontSize: "12.5px", fontWeight: 600,
-                    border: "1px solid var(--dpm-primary, #2f6bf3)", background: "var(--dpm-primary, #2f6bf3)", color: "var(--dpm-on-primary, #fff)",
+                    border: "1px solid var(--dpb-primary, #2f6bf3)", background: "var(--dpb-primary, #2f6bf3)", color: "var(--dpb-on-primary, #fff)",
                   },
                   disabled: Boolean(pending.bulk),
                   title: "更新这 " + bulkReady.length + " 个插件（停用的、按路径装的不在内）",
@@ -2128,17 +2134,17 @@ window.__ModuleLoader__.load({
           ? h("div", {
             style: {
               display: "flex", flexDirection: "column", gap: "6px", padding: "8px 10px",
-              borderRadius: "8px", border: "1px solid var(--dpm-danger, #e5484d)",
-              background: "color-mix(in srgb, var(--dpm-danger, #e5484d) 10%, var(--dpm-card, transparent))",
+              borderRadius: "8px", border: "1px solid var(--dpb-danger, #e5484d)",
+              background: "color-mix(in srgb, var(--dpb-danger, #e5484d) 10%, var(--dpb-card, transparent))",
             },
           },
-            h("div", { style: { fontSize: "12.5px", fontWeight: 600, color: "var(--dpm-danger, #e5484d)" } },
+            h("div", { style: { fontSize: "12.5px", fontWeight: 600, color: "var(--dpb-danger, #e5484d)" } },
               "发现 " + (Number(counts.problems || 0) || data.healthGroups.reduce((sum, g) => sum + (g.names ? g.names.length : 0), 0)) + " 个插件有兼容/健康问题"),
             data.healthGroups.map((group) => h("div", { key: "hgroup-" + (group.key || group.code), style: { display: "flex", gap: "6px", alignItems: "baseline", flexWrap: "wrap", fontSize: "12px" } },
               h("span", {
                 style: {
-                  padding: "0 7px", borderRadius: "999px", color: "var(--dpm-on-danger, #fff)",
-                  background: group.severity === "warn" ? "var(--dpm-warn-bg, #b45309)" : "var(--dpm-danger, #e5484d)",
+                  padding: "0 7px", borderRadius: "999px", color: "var(--dpb-on-danger, #fff)",
+                  background: group.severity === "warn" ? "var(--dpb-warn-bg, #b45309)" : "var(--dpb-danger, #e5484d)",
                   whiteSpace: "normal",
                 },
               }, group.label + " × " + (group.names ? group.names.length : 0)),
@@ -2149,7 +2155,7 @@ window.__ModuleLoader__.load({
                   type: "button",
                   style: {
                     fontFamily: "inherit", fontSize: "11.5px", lineHeight: "18px", padding: "0 8px", borderRadius: "999px", cursor: "pointer",
-                    color: "var(--dpm-danger, #e5484d)", border: "1px solid var(--dpm-danger, #e5484d)", background: "transparent",
+                    color: "var(--dpb-danger, #e5484d)", border: "1px solid var(--dpb-danger, #e5484d)", background: "transparent",
                   },
                   title: "查看这些插件具体缺哪些前置依赖，以及本机是没装还是版本不够高",
                   onClick: () => openDeps(),
@@ -2167,7 +2173,7 @@ window.__ModuleLoader__.load({
                   ? h("div", { style: { display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" } },
                     h("button", {
                       type: "button",
-                      style: { display: "flex", gap: "6px", alignItems: "center", background: "transparent", border: "none", padding: "2px 0", cursor: "pointer", color: "var(--dpm-text, var(--dsw-alias-label-primary))", fontSize: "12px", fontWeight: 600, fontFamily: "inherit" },
+                      style: { display: "flex", gap: "6px", alignItems: "center", background: "transparent", border: "none", padding: "2px 0", cursor: "pointer", color: "var(--dpb-text, var(--dsw-alias-label-primary))", fontSize: "12px", fontWeight: 600, fontFamily: "inherit" },
                       onClick: () => setCollapsed({ ...collapsed, [section.key]: !collapsed[section.key] }),
                     }, (collapsed[section.key] ? "▸ " : "▾ ") + section.label + "（" + section.rows.length + "）"),
                     h("span", { style: { flex: 1 } }),
@@ -2209,7 +2215,7 @@ window.__ModuleLoader__.load({
         h("path", { d: "M2.2 5.2 8 2.3l5.8 2.9v5.6L8 13.7l-5.8-2.9z" }),
         h("path", { d: "M2.2 5.2 8 8.1l5.8-2.9M8 8.1v5.6" }))
     }
-    // 设置页只保留插件管理自己的外观、显示位置、任务测试与悬浮窗设置。
+    // 设置页只保留插件管家自己的外观、显示位置、任务测试与悬浮窗设置。
     function SettingsPanel(props) {
       const [cfg, setCfg] = useState(() => ({ ...((props.status && props.status.config) || {}), ...(liveCfg.value || {}) }))
       const [saved, setSaved] = useState("")
@@ -2263,9 +2269,9 @@ window.__ModuleLoader__.load({
       if (!cfg) return h("div", { style: hint }, "设置读取中…")
       // 测试模式：所有会真的下载 / 安装 / 改本机的操作只走流程，进度与弹窗照常（服务端见 lib/testmode.mjs）
       const testModeBox = h("div", {
-        style: { ...box, display: "flex", flexDirection: "column", gap: "8px", border: cfg.testMode === true ? "1px solid var(--dpm-warn, #ff9a3c)" : "0.5px solid var(--dpm-line, var(--dsw-alias-border-l2))" },
+        style: { ...box, display: "flex", flexDirection: "column", gap: "8px", border: cfg.testMode === true ? "1px solid var(--dpb-warn, #ff9a3c)" : "0.5px solid var(--dpb-line, var(--dsw-alias-border-l2))" },
       },
-        h("div", { style: { ...strong, color: cfg.testMode === true ? "var(--dpm-warn, #ff9a3c)" : undefined } }, "测试模式" + (cfg.testMode === true ? "（已开启）" : "")),
+        h("div", { style: { ...strong, color: cfg.testMode === true ? "var(--dpb-warn, #ff9a3c)" : undefined } }, "测试模式" + (cfg.testMode === true ? "（已开启）" : "")),
         h(Switch, {
           checked: cfg.testMode === true,
           label: "只走流程，不下载、不改 profile、不写插件状态",
@@ -2273,7 +2279,7 @@ window.__ModuleLoader__.load({
           onChange: (v) => { setField("testMode", v); patch({ testMode: v }) },
         }),
         h("div", { style: hint }, "用来检查界面与确认流程：更新 / 重装 / 删除 / 启停只返回演练结果，不改任何本机插件。测试期间关闭即可恢复正常操作。"),
-        cfg.testMode === true ? h("div", { style: { ...hint, color: "var(--dpm-warn, #ff9a3c)" } }, "注意：现在整台机器看到的都是流程，做完测试记得关掉。") : null)
+        cfg.testMode === true ? h("div", { style: { ...hint, color: "var(--dpb-warn, #ff9a3c)" } }, "注意：现在整台机器看到的都是流程，做完测试记得关掉。") : null)
       const classicUiNow = (((liveTheme.value && liveTheme.value.uiStyle) || (props.status && props.status.uiStyle)) === "classic")
       // classic：卡片回到改版前的朴素样式（没有左侧色条、间距更松），也不显示配色块与章节跳转
       const settingsCard = classicUiNow
@@ -2283,12 +2289,12 @@ window.__ModuleLoader__.load({
       const jumpTo = (id) => {
         try {
           const doc = typeof document === "undefined" ? null : document
-          const node = doc && doc.getElementById("dpm-set-" + id)
+          const node = doc && doc.getElementById("dpb-set-" + id)
           if (node && node.scrollIntoView) node.scrollIntoView({ behavior: "smooth", block: "start" })
         } catch (err) { /* 没有 document 时（测试里）跳不过去就算了 */ }
       }
 
-      // 配色：预设卡片 + 自定义两个颜色。整套配色只在客户端用 --dpm-* 变量取，宿主其它面板不受影响。
+      // 配色：预设卡片 + 自定义两个颜色。整套配色只在客户端用 --dpb-* 变量取，宿主其它面板不受影响。
       const theme = (liveTheme.value && liveTheme.value.theme) || localTheme(cfg)
       const LOCAL_PRESETS = [
         { id: "forest", label: "墨绿 + 琥珀", primary: "#2E7D6B", accent: "#E0A33E", note: "默认。安静的墨绿标题带 + 琥珀点缀，长时间看列表不累", swatch: ["#2E7D6B", "#E0A33E", "#F2F7F5"] }, // lint-allow-color：预设色板
@@ -2324,14 +2330,14 @@ window.__ModuleLoader__.load({
         const next = savedThemes.concat([entry]).slice(0, 2)
         patch({ customThemes: next, themeId: "saved:" + next.length, themePrimary: entry.primary, themeAccent: entry.accent, themeCard: entry.card })
       }
-      const themeBox = h("div", { id: "dpm-set-theme", style: settingsCard },
+      const themeBox = h("div", { id: "dpb-set-theme", style: settingsCard },
         h("div", { style: row },
           h("span", { style: strong }, "配色与外观"),
           h("span", { style: { ...hint, marginLeft: "auto" } }, "只改本插件自己的界面")),
-        h("div", { style: { display: "flex", height: "34px", borderRadius: "8px", overflow: "hidden", border: "0.5px solid var(--dpm-line, var(--dsw-alias-border-l2))" } },
-          h("span", { style: { flex: "2", background: themeVarsNow["--dpm-primary"] || "var(--dsw-alias-bg-layer-1, var(--dpm-on-primary, #fff))" } }),
-          h("span", { style: { flex: "1", background: themeVarsNow["--dpm-accent"] || "var(--dpm-line, var(--dsw-alias-bg-layer-2, #eee))" } }),
-          h("span", { style: { flex: "3", background: themeVarsNow["--dpm-page"] || "var(--dsw-alias-bg-layer-1, var(--dpm-on-primary, #fff))" } })),
+        h("div", { style: { display: "flex", height: "34px", borderRadius: "8px", overflow: "hidden", border: "0.5px solid var(--dpb-line, var(--dsw-alias-border-l2))" } },
+          h("span", { style: { flex: "2", background: themeVarsNow["--dpb-primary"] || "var(--dsw-alias-bg-layer-1, var(--dpb-on-primary, #fff))" } }),
+          h("span", { style: { flex: "1", background: themeVarsNow["--dpb-accent"] || "var(--dpb-line, var(--dsw-alias-bg-layer-2, #eee))" } }),
+          h("span", { style: { flex: "3", background: themeVarsNow["--dpb-page"] || "var(--dsw-alias-bg-layer-1, var(--dpb-on-primary, #fff))" } })),
         h("div", { style: hint }, "主色管重点（主按钮、选中页签），附属色管强调（筛选胶囊、开关、进度条）。选「跟 DSH 原生（黑 / 白）」时一个颜色都不注入，底色是黑是白跟着系统的夜间 / 白天走。"),
         (() => {
           // 预设卡和「你存下来的」用同一种卡：点一下套用，颜色同时填到下面三个输入框里
@@ -2346,7 +2352,7 @@ window.__ModuleLoader__.load({
             savedIndex: index + 1,
           })))
           // 等宽网格：四张卡（含存下来的）宽度一致，换行也不会一宽一窄
-          return h("div", { className: "dpm-settings-grid", style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(178px, 1fr))", gap: "8px" } }, cards.map((preset) => {
+          return h("div", { className: "dpb-settings-grid", style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(178px, 1fr))", gap: "8px" } }, cards.map((preset) => {
             const on = String(cfg.themeId || theme.id || "forest") === preset.id
             return h("div", {
               key: "theme-" + preset.id,
@@ -2360,23 +2366,23 @@ window.__ModuleLoader__.load({
                 position: "relative", textAlign: "left", cursor: busy ? "default" : "pointer", padding: "10px", borderRadius: "10px",
                 display: "flex", flexDirection: "column", gap: "6px", minWidth: "0",
                 // 用这套配色自己的颜色画边框：不管当前是哪套，卡片上看到的就是点下去的样子
-                border: on ? "1.5px solid " + (preset.primary || "var(--dpm-muted, var(--dsw-alias-label-tertiary))") : "0.5px solid var(--dpm-line, var(--dsw-alias-border-l2))",
+                border: on ? "1.5px solid " + (preset.primary || "var(--dpb-muted, var(--dsw-alias-label-tertiary))") : "0.5px solid var(--dpb-line, var(--dsw-alias-border-l2))",
                 background: cardSurface,
-                color: "var(--dpm-text, var(--dsw-alias-label-primary))",
+                color: "var(--dpb-text, var(--dsw-alias-label-primary))",
               },
             },
               preset.savedIndex
                 ? h("button", {
                   type: "button", title: "删掉这套配色",
                   onClick: (event) => { event.stopPropagation(); removeSaved(preset.savedIndex) },
-                  style: { position: "absolute", top: "3px", right: "3px", background: "transparent", border: "0", color: "var(--dpm-muted, var(--dsw-alias-label-tertiary))", cursor: "pointer", fontSize: "12px", lineHeight: "14px", padding: "2px 4px" },
+                  style: { position: "absolute", top: "3px", right: "3px", background: "transparent", border: "0", color: "var(--dpb-muted, var(--dsw-alias-label-tertiary))", cursor: "pointer", fontSize: "12px", lineHeight: "14px", padding: "2px 4px" },
                 }, "✕")
                 : null,
-              h("span", { style: { ...strong, fontSize: "12.5px", paddingRight: preset.savedIndex ? "12px" : "0", color: "var(--dpm-text, var(--dsw-alias-label-primary))" } }, preset.label),
+              h("span", { style: { ...strong, fontSize: "12.5px", paddingRight: preset.savedIndex ? "12px" : "0", color: "var(--dpb-text, var(--dsw-alias-label-primary))" } }, preset.label),
               h("span", { style: { display: "flex", gap: "4px" } },
                 (preset.swatch || []).map((color, index) => h("span", {
                   key: "sw-" + preset.id + "-" + index,
-                  style: { width: "26px", height: "10px", borderRadius: "3px", background: color, border: "0.5px solid var(--dpm-line, var(--dsw-alias-border-l2))" },
+                  style: { width: "26px", height: "10px", borderRadius: "3px", background: color, border: "0.5px solid var(--dpb-line, var(--dsw-alias-border-l2))" },
                 }))),
               h("span", { style: { ...hint, fontSize: "11.5px" } }, preset.note || ""))
           }))
@@ -2405,10 +2411,10 @@ window.__ModuleLoader__.load({
       // 新版卡片的色带：上了主题就跟着主题走（所见即所得）；经典 / 原生这两档没有我们的主题色，就用固定的展示色
       const followTheme = !classicUiNow && !(theme && theme.id === "native")
       const UI_CHOICES = [
-        { id: "new", title: "新版", note: "分区卡片、章节跳转；卡片、页签、按钮和文字都跟着下面选的主题走。", primary: followTheme ? "var(--dpm-primary, #1B7BE8)" : "#1B7BE8", accent: followTheme ? "var(--dpm-accent, #16C2C8)" : "#16C2C8", page: followTheme ? "var(--dpm-card, #ffffff)" : "#EEF5FF" }, // lint-allow-color：取色表 / 示例色，不是界面里直接上色的地方
+        { id: "new", title: "新版", note: "分区卡片、章节跳转；卡片、页签、按钮和文字都跟着下面选的主题走。", primary: followTheme ? "var(--dpb-primary, #1B7BE8)" : "#1B7BE8", accent: followTheme ? "var(--dpb-accent, #16C2C8)" : "#16C2C8", page: followTheme ? "var(--dpb-card, #ffffff)" : "#EEF5FF" }, // lint-allow-color：取色表 / 示例色，不是界面里直接上色的地方
         { id: "classic", title: "经典（改版前）", note: "不上美化：方角、无卡片底、无阴影、页签平铺。", primary: "#8A919C", accent: "#C2C8D2", page: "transparent" }, // lint-allow-color：取色表 / 示例色，不是界面里直接上色的地方
       ]
-      const styleBox = h("div", { id: "dpm-set-style", style: settingsCard },
+      const styleBox = h("div", { id: "dpb-set-style", style: settingsCard },
         h("div", { style: row },
           h("span", { style: strong }, "界面风格"),
           h("span", { style: { ...hint, marginLeft: "auto" } }, classicUiNow ? "现在是改版前的样子" : "现在是新版")),
@@ -2425,9 +2431,9 @@ window.__ModuleLoader__.load({
               style: {
                 flex: "1 1 210px", minWidth: "190px", padding: "9px 10px", borderRadius: "8px",
                 cursor: busy ? "default" : "pointer",
-                border: on ? "1.5px solid " + choice.primary : "0.5px solid var(--dpm-line, var(--dsw-alias-border-l2))",
+                border: on ? "1.5px solid " + choice.primary : "0.5px solid var(--dpb-line, var(--dsw-alias-border-l2))",
                 background: cardSurface,
-                color: "var(--dpm-text, var(--dsw-alias-label-primary))",
+                color: "var(--dpb-text, var(--dsw-alias-label-primary))",
               },
               onClick: pick,
               onKeyDown: (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); pick() } },
@@ -2442,16 +2448,16 @@ window.__ModuleLoader__.load({
               h("div", { style: { ...hint, marginTop: "5px" } }, choice.note))
           })),
         h("div", { style: hint }, "两边随时能换，不影响已存的插件配置与显示位置。"))
-      const placementBox = h("div", { id: "dpm-set-place", style: settingsCard },
+      const placementBox = h("div", { id: "dpb-set-place", style: settingsCard },
         h("div", { style: strong }, "显示位置"),
         h("div", { style: hint }, "三处互相独立，一点就生效，不用重启。关掉只是不挂载入口，功能与接口都还在。至少留一处：只剩一个时，那个开关会变灰、点不动。"),
         h("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } },
-          h(Switch, { checked: cfg.showInSettings !== false, disabled: placementLocked("showInSettings"), label: "在设置里显示（插件设置页内一栏「插件管理」）" + (placementLocked("showInSettings") ? "（最后剩这一个，不能关）" : ""), onChange: (v) => savePlacement("showInSettings", v) }),
-          h(Switch, { checked: cfg.showInSidebar !== false, disabled: placementLocked("showInSidebar"), label: "在侧边栏显示（左侧栏「插件管理」入口）" + (placementLocked("showInSidebar") ? "（最后剩这一个，不能关）" : ""), onChange: (v) => savePlacement("showInSidebar", v) }),
-          h(Switch, { checked: cfg.showInPluginsTab === true, disabled: placementLocked("showInPluginsTab"), label: "在插件页内显示（单开一栏「插件管理」）" + (placementLocked("showInPluginsTab") ? "（最后剩这一个，不能关）" : ""), onChange: (v) => savePlacement("showInPluginsTab", v) })),
+          h(Switch, { checked: cfg.showInSettings !== false, disabled: placementLocked("showInSettings"), label: "在设置里显示（插件设置页内一栏「插件管家」）" + (placementLocked("showInSettings") ? "（最后剩这一个，不能关）" : ""), onChange: (v) => savePlacement("showInSettings", v) }),
+          h(Switch, { checked: cfg.showInSidebar !== false, disabled: placementLocked("showInSidebar"), label: "在侧边栏显示（左侧栏「插件管家」入口）" + (placementLocked("showInSidebar") ? "（最后剩这一个，不能关）" : ""), onChange: (v) => savePlacement("showInSidebar", v) }),
+          h(Switch, { checked: cfg.showInPluginsTab === true, disabled: placementLocked("showInPluginsTab"), label: "在插件页内显示（单开一栏「插件管家」）" + (placementLocked("showInPluginsTab") ? "（最后剩这一个，不能关）" : ""), onChange: (v) => savePlacement("showInPluginsTab", v) })),
         saved ? h("span", { style: hint }, saved) : null)
 
-      const dockBox = h("div", { id: "dpm-set-dock", style: settingsCard },
+      const dockBox = h("div", { id: "dpb-set-dock", style: settingsCard },
         h("div", { style: strong }, "悬浮窗"),
         h("div", { style: hint }, "更新、重装、删除、启停任务进行时，进度窗会出现在页面右下角；可以按住标题栏拖动，也能收起。位置保存在本机浏览器里，任务结束后自动收起。"),
         h("div", { style: row },
@@ -2466,18 +2472,18 @@ window.__ModuleLoader__.load({
             : h("div", { style: { display: "flex", flexWrap: "wrap", gap: "6px" } },
               SETTINGS_NAV.map(([key, label]) => h("button", {
                 key: "snav-" + key, type: "button",
-                style: { ...chipBtn, fontSize: "12px", borderColor: "var(--dpm-accent-soft, #D7F6F8)", color: "var(--dpm-accent-strong, var(--dpm-accent, #16C2C8))", background: "var(--dpm-accent-soft, #D7F6F8)" },
+                style: { ...chipBtn, fontSize: "12px", borderColor: "var(--dpb-accent-soft, #D7F6F8)", color: "var(--dpb-accent-strong, var(--dpb-accent, #16C2C8))", background: "var(--dpb-accent-soft, #D7F6F8)" },
                 onClick: () => jumpTo(key),
               }, label))),
-          saved ? h("div", { style: { ...hint, color: "var(--dpm-primary, #2f6bf3)" }, role: "status" }, saved) : null),
+          saved ? h("div", { style: { ...hint, color: "var(--dpb-primary, #2f6bf3)" }, role: "status" }, saved) : null),
         styleBox,
         classicUiNow ? null : themeBox,
-        h("div", { id: "dpm-set-test", style: { display: "flex", flexDirection: "column", gap: "6px" } }, testModeBox),
+        h("div", { id: "dpb-set-test", style: { display: "flex", flexDirection: "column", gap: "6px" } }, testModeBox),
         placementBox,
         dockBox)
     }
 
-    const HOME_TABS = [["manager", "插件管理"], ["settings", "设置"]]
+    const HOME_TABS = [["manager", "插件管家"], ["settings", "设置"]]
     const homeView = { tab: "manager" }
     const dockHost = { active: null, tokens: new Set(), listeners: new Set() }
     function chooseDockHost() {
@@ -2546,21 +2552,21 @@ window.__ModuleLoader__.load({
       }
       const recallDock = () => { requestDockReset(); setRefreshMsg("进度窗已回到右下角") }
       if (!status) {
-        return h("div", { className: "dpm-root", style: { padding: "22px 26px", color: "var(--dpm-text, var(--dsw-alias-label-primary))" } },
-          h(Notice, { tone: "warn" }, "插件管理：读取环境…"))
+        return h("div", { className: "dpb-root", style: { padding: "22px 26px", color: "var(--dpb-text, var(--dsw-alias-label-primary))" } },
+          h(Notice, { tone: "warn" }, "插件管家：读取环境…"))
       }
       const installed = Array.isArray(status.installed) ? status.installed.length : 0
-      const envLine = h("span", { className: "dpm-env", style: { ...hint, marginLeft: "auto" } },
+      const envLine = h("span", { className: "dpb-env", style: { ...hint, marginLeft: "auto" } },
         "DSH " + (status.dshVersion || "?") + " · 已装 " + installed + " 个插件 · v" + (status.pluginVersion || "?"))
       const rt = status.runtime
       const staleNode = rt && rt.stale
-        ? h("div", { style: { ...box, borderColor: "var(--dpm-warn, var(--dsw-alias-state-warn-primary, #E0A33E))", background: "var(--dpm-card-soft, transparent)", display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }, title: "运行中的这份在 " + new Date(rt.loadedAt).toLocaleString() + " 读入；磁盘上 " + (rt.newestFile || "文件") + " 在 " + new Date(rt.newestMtime).toLocaleString() + " 被改过" },
-          h("span", { style: { ...strong, color: "var(--dpm-warn, var(--dsw-alias-state-warn-primary, #E0A33E))" } }, "插件文件已更新"),
+        ? h("div", { style: { ...box, borderColor: "var(--dpb-warn, var(--dsw-alias-state-warn-primary, #E0A33E))", background: "var(--dpb-card-soft, transparent)", display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }, title: "运行中的这份在 " + new Date(rt.loadedAt).toLocaleString() + " 读入；磁盘上 " + (rt.newestFile || "文件") + " 在 " + new Date(rt.newestMtime).toLocaleString() + " 被改过" },
+          h("span", { style: { ...strong, color: "var(--dpb-warn, var(--dsw-alias-state-warn-primary, #E0A33E))" } }, "插件文件已更新"),
           h("span", { style: hint }, "运行中的这份是在 " + new Date(rt.loadedAt).toLocaleString() + " 读入的。完全退出 DSH 再打开，新代码才会生效；浏览器里再强制刷新一次。"))
         : null
       // 墨绿标题带上的操作按钮必须用标题带的前景色；沿用卡片文字色会变成深色字叠深色底，几乎看不见。
       const headerChipBtn = themed && !embedded && !plain
-        ? { ...chipBtn, color: "var(--dpm-on-primary, #fff)", borderColor: "currentColor", background: "transparent" }
+        ? { ...chipBtn, color: "var(--dpb-on-primary, #fff)", borderColor: "currentColor", background: "transparent" }
         : chipBtn
       const refreshBtn = h("button", {
         type: "button", style: { ...headerChipBtn, whiteSpace: "nowrap", flexShrink: 0, ...(refreshing ? { opacity: 0.6 } : null) },
@@ -2575,45 +2581,45 @@ window.__ModuleLoader__.load({
         disabled: openingDir, title: "在资源管理器里打开本机所有插件的统一安装目录（profile/node_modules）", onClick: openPluginsDir,
       }, openingDir ? "正在打开…" : "查看插件目录")
       const refreshToast = refreshMsg
-        ? h("div", { role: "status", style: { position: "fixed", top: "14px", left: "50%", transform: "translateX(-50%)", zIndex: 5100, padding: "6px 12px", borderRadius: "999px", pointerEvents: "none", background: "var(--dpm-card, var(--dsw-alias-bg-layer-1, #fff))", color: "var(--dpm-text, var(--dsw-alias-label-primary))", border: "0.5px solid var(--dpm-line, var(--dsw-alias-border-l2))", boxShadow: "var(--dpm-shadow-strong, none)", fontSize: "12px", maxWidth: "78vw", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, refreshMsg)
+        ? h("div", { role: "status", style: { position: "fixed", top: "14px", left: "50%", transform: "translateX(-50%)", zIndex: 5100, padding: "6px 12px", borderRadius: "999px", pointerEvents: "none", background: "var(--dpb-card, var(--dsw-alias-bg-layer-1, #fff))", color: "var(--dpb-text, var(--dsw-alias-label-primary))", border: "0.5px solid var(--dpb-line, var(--dsw-alias-border-l2))", boxShadow: "var(--dpb-shadow-strong, none)", fontSize: "12px", maxWidth: "78vw", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, refreshMsg)
         : null
       const testChip = (status.testMode === true || (status.config && status.config.testMode === true))
-        ? h("span", { style: { ...chip, color: "var(--dpm-warn, #ff9a3c)", border: "1px solid var(--dpm-warn, #ff9a3c)", fontWeight: 600 }, title: "测试模式已开启：更新、重装、删除、启停只走流程，不改任何本机插件" }, "测试模式")
+        ? h("span", { style: { ...chip, color: "var(--dpb-warn, #ff9a3c)", border: "1px solid var(--dpb-warn, #ff9a3c)", fontWeight: 600 }, title: "测试模式已开启：更新、重装、删除、启停只走流程，不改任何本机插件" }, "测试模式")
         : null
-      const panelSurface = plain ? null : { background: "var(--dpm-card, var(--dsw-alias-card-fill, var(--dsw-alias-bg-layer-1, transparent)))", borderRadius: "var(--dpm-radius, 10px)", border: "0.5px solid var(--dpm-line, var(--dsw-alias-border-l2))", boxShadow: "var(--dpm-shadow, none)", padding: "14px", minWidth: 0 }
-      const tabs = h("div", { className: "dpm-tabs", role: "tablist", "aria-label": "插件管理导航", style: { ...row, gap: plain ? "14px" : "8px" } },
+      const panelSurface = plain ? null : { background: "var(--dpb-card, var(--dsw-alias-card-fill, var(--dsw-alias-bg-layer-1, transparent)))", borderRadius: "var(--dpb-radius, 10px)", border: "0.5px solid var(--dpb-line, var(--dsw-alias-border-l2))", boxShadow: "var(--dpb-shadow, none)", padding: "14px", minWidth: 0 }
+      const tabs = h("div", { className: "dpb-tabs", role: "tablist", "aria-label": "插件管家导航", style: { ...row, gap: plain ? "14px" : "8px" } },
         HOME_TABS.map(([key, text]) => h("button", {
           key, type: "button", role: "tab", "aria-selected": tab === key ? "true" : "false", onClick: () => rememberTab(key),
           style: plain
-            ? { fontFamily: "inherit", fontSize: embedded ? "12px" : "13px", padding: "4px 2px", cursor: "pointer", border: "none", borderRadius: "0px", background: "transparent", color: "var(--dpm-text, var(--dsw-alias-label-primary))", fontWeight: tab === key ? 600 : 400, borderBottom: tab === key ? "2px solid var(--dpm-text, var(--dsw-alias-label-primary))" : "2px solid transparent" }
-            : { ...btn, fontSize: embedded ? "12px" : btn.fontSize, padding: embedded ? "3px 9px" : btn.padding, borderColor: tab === key ? "transparent" : "var(--dpm-line, var(--dsw-alias-border-l2))", background: tab === key ? "var(--dpm-primary, var(--dsw-alias-brand-primary, #3b6cf6))" : "var(--dpm-card, transparent)", color: tab === key ? "var(--dpm-on-primary, #fff)" : "var(--dpm-text, var(--dsw-alias-label-primary))", borderRadius: "999px", boxShadow: tab === key ? "var(--dpm-shadow, none)" : "none" },
+            ? { fontFamily: "inherit", fontSize: embedded ? "12px" : "13px", padding: "4px 2px", cursor: "pointer", border: "none", borderRadius: "0px", background: "transparent", color: "var(--dpb-text, var(--dsw-alias-label-primary))", fontWeight: tab === key ? 600 : 400, borderBottom: tab === key ? "2px solid var(--dpb-text, var(--dsw-alias-label-primary))" : "2px solid transparent" }
+            : { ...btn, fontSize: embedded ? "12px" : btn.fontSize, padding: embedded ? "3px 9px" : btn.padding, borderColor: tab === key ? "transparent" : "var(--dpb-line, var(--dsw-alias-border-l2))", background: tab === key ? "var(--dpb-primary, var(--dsw-alias-brand-primary, #3b6cf6))" : "var(--dpb-card, transparent)", color: tab === key ? "var(--dpb-on-primary, #fff)" : "var(--dpb-text, var(--dsw-alias-label-primary))", borderRadius: "999px", boxShadow: tab === key ? "var(--dpb-shadow, none)" : "none" },
         }, text)))
       const actions = h("div", { style: { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } }, recallBtn, refreshBtn)
       const topBar = themed && !embedded && !plain
-        ? h("div", { style: { display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap", padding: "15px 20px", borderRadius: "var(--dpm-radius, 10px)", background: "var(--dpm-header, var(--dpm-primary))", color: "var(--dpm-on-primary, #fff)", boxShadow: "var(--dpm-shadow-strong, none)" } },
+        ? h("div", { style: { display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap", padding: "15px 20px", borderRadius: "var(--dpb-radius, 10px)", background: "var(--dpb-header, var(--dpb-primary))", color: "var(--dpb-on-primary, #fff)", boxShadow: "var(--dpb-shadow-strong, none)" } },
           h(Icon, { size: 28 }),
           h("div", { style: { display: "flex", flexDirection: "column", gap: "3px", minWidth: 0 } },
-            h("div", { style: { fontSize: "19px", fontWeight: 600, letterSpacing: "0.2px" } }, "插件管理"),
+            h("div", { style: { fontSize: "19px", fontWeight: 600, letterSpacing: "0.2px" } }, "插件管家"),
             h("div", { style: { fontSize: "11.5px", opacity: 0.88, lineHeight: "16px" } }, "启停 · 更新 · 重装 · 悬浮任务进度")),
           h("div", { style: { marginLeft: "auto", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", fontSize: "11.5px", opacity: 0.95 } }, actions))
         : h("div", { style: { display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" } },
-          embedded ? null : h("h2", { style: { margin: 0, fontSize: "20px", fontWeight: 600 } }, "插件管理"),
-          embedded ? h("span", { style: { ...strong, fontSize: "14px" } }, "插件管理") : null,
+          embedded ? null : h("h2", { style: { margin: 0, fontSize: "20px", fontWeight: 600 } }, "插件管家"),
+          embedded ? h("span", { style: { ...strong, fontSize: "14px" } }, "插件管家") : null,
           h("div", { style: { marginLeft: "auto", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" } }, actions))
       const panelContent = tab === "settings"
         ? h(SettingsPanel, { key: "settings-" + gen, status })
         : h(PluginManagerPanel, { key: "manager-" + gen, status, dirBtn })
       const rootSurface = embedded
-        ? { className: "dpm-root dpm-root-embedded", style: { display: "flex", flexDirection: "column", color: "var(--dpm-text, var(--dsw-alias-label-primary))", padding: "10px 2px 24px", position: "relative", minHeight: "100%", boxSizing: "border-box", background: themed ? "var(--dpm-page-grad, linear-gradient(180deg, rgba(120, 160, 240, 0.10) 0%, rgba(255, 255, 255, 0) 78%))" : "transparent", backgroundAttachment: "local" } }
-        : { className: "dpm-root", style: { height: "100%", minHeight: "100vh", overflow: "auto", boxSizing: "border-box", padding: plain ? "16px 18px 36px" : "22px 26px 44px", color: "var(--dpm-text, var(--dsw-alias-label-primary))", position: "relative", background: themed ? "var(--dpm-page-grad, linear-gradient(180deg, rgba(120, 160, 240, 0.10) 0%, rgba(255, 255, 255, 0) 78%))" : "transparent", backgroundAttachment: "local" } }
+        ? { className: "dpb-root dpb-root-embedded", style: { display: "flex", flexDirection: "column", color: "var(--dpb-text, var(--dsw-alias-label-primary))", padding: "10px 2px 24px", position: "relative", minHeight: "100%", boxSizing: "border-box", background: themed ? "var(--dpb-page-grad, linear-gradient(180deg, rgba(120, 160, 240, 0.10) 0%, rgba(255, 255, 255, 0) 78%))" : "transparent", backgroundAttachment: "local" } }
+        : { className: "dpb-root", style: { height: "100%", minHeight: "100vh", overflow: "auto", boxSizing: "border-box", padding: plain ? "16px 18px 36px" : "22px 26px 44px", color: "var(--dpb-text, var(--dsw-alias-label-primary))", position: "relative", background: themed ? "var(--dpb-page-grad, linear-gradient(180deg, rgba(120, 160, 240, 0.10) 0%, rgba(255, 255, 255, 0) 78%))" : "transparent", backgroundAttachment: "local" } }
       return h("div", rootSurface,
-        h("div", { className: "dpm-col", style: { maxWidth: "1020px", margin: "0 auto", width: "100%", minWidth: 0, display: "flex", flexDirection: "column", gap: plain ? "12px" : "14px", ...(embedded && themed ? { padding: "12px 14px 18px" } : {}) } },
+        h("div", { className: "dpb-col", style: { maxWidth: "1020px", margin: "0 auto", width: "100%", minWidth: 0, display: "flex", flexDirection: "column", gap: plain ? "12px" : "14px", ...(embedded && themed ? { padding: "12px 14px 18px" } : {}) } },
           AdaptiveStyle(),
           topBar,
           h("div", { style: { ...row, gap: "8px" } }, tabs, testChip, envLine),
           refreshToast,
           staleNode,
-          h("div", { className: "dpm-panel", style: panelSurface }, panelContent)),
+          h("div", { className: "dpb-panel", style: panelSurface }, panelContent)),
         dockHostHere ? h(JobDock, { jobs }) : null)
     }
 
@@ -2674,9 +2680,9 @@ window.__ModuleLoader__.load({
         return () => { /* 保留本插件变量，避免短暂切换页签时闪屏 */ }
       }, [classicUi, themeNow && themeNow.id, themeNow && themeNow.primary, themeNow && themeNow.accent, themeNow && themeNow.card])
       if (!status) {
-        return h("div", { className: "dpm-root", style: { padding: "22px 26px", color: "var(--dpm-text, var(--dsw-alias-label-primary))" } },
+        return h("div", { className: "dpb-root", style: { padding: "22px 26px", color: "var(--dpb-text, var(--dsw-alias-label-primary))" } },
           h(Notice, { tone: error ? "warn" : undefined },
-            error ? "插件管理没起来：" + error : "插件管理：读取环境…",
+            error ? "插件管家没起来：" + error : "插件管家：读取环境…",
             error ? h("button", { type: "button", style: chipBtn, onClick: () => setTries((n) => n + 1) }, "重试") : null))
       }
       return h(Home, {
@@ -2694,14 +2700,14 @@ window.__ModuleLoader__.load({
     // 三处显示位各自注册什么。开关一翻就整组挂上 / 整组撤掉，不动别的插件。
     const PLACEMENT_MOUNTS = {
       settings: () => [
-        { slot: "settings.section", spec: { name: "settings.section", id: "dsh-plugin-manager", order: 45, label: () => "插件管理" }, Comp: () => h(Page, { surface: "settings" }) },
+        { slot: "settings.section", spec: { name: "settings.section", id: "dsh-plugin-butler", order: 45, label: () => "插件管家" }, Comp: () => h(Page, { surface: "settings" }) },
       ],
       pluginsTab: () => [
-        { slot: "plugins.tab", spec: { name: "plugins.tab", id: "dsh-plugin-manager", order: 1, label: () => "插件管理" }, Comp: () => h(Page, { surface: "plugins" }) },
+        { slot: "plugins.tab", spec: { name: "plugins.tab", id: "dsh-plugin-butler", order: 1, label: () => "插件管家" }, Comp: () => h(Page, { surface: "plugins" }) },
       ],
       sidebar: () => [
-        { slot: "sidebar.panellist", spec: { name: "sidebar.panellist", id: "dsh-plugin-manager", order: 60, label: () => "插件管理" }, Comp: Icon },
-        { slot: "main", spec: { name: "main", key: "dsh-plugin-manager" }, Comp: () => h(Page, { surface: "sidebar" }) },
+        { slot: "sidebar.panellist", spec: { name: "sidebar.panellist", id: "dsh-plugin-butler", order: 60, label: () => "插件管家" }, Comp: Icon },
+        { slot: "main", spec: { name: "main", key: "dsh-plugin-butler" }, Comp: () => h(Page, { surface: "sidebar" }) },
       ],
     }
 
@@ -2755,7 +2761,7 @@ window.__ModuleLoader__.load({
           for (const timer of timers) clearTimeout(timer)
           for (const key of [...mounted.keys()]) unmount(key)
         }
-      }, "dsh-plugin-manager: 三处显示位")
+      }, "dsh-plugin-butler: 三处显示位")
       return dispose
     }
 

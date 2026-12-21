@@ -1,6 +1,6 @@
 /**
  * 后端冒烟测试（完全离线、只在系统临时目录里操作）：
- * - 用临时 DSH_HOME / DSH_PLUGIN_MANAGER_STATE_DIR / 旧状态目录，不接触真实 ~/.dsh 与真实 profile
+ * - 用临时 DSH_HOME / DSH_PLUGIN_BUTLER_STATE_DIR / 旧状态目录，不接触真实 ~/.dsh 与真实 profile
  * - 用假的 ctx.webServer / agents / pluginManager 驱动注册的 handler
  * - 覆盖：配置与白名单迁移、owner 校验、settings/status、插件列表→旧目录缓存只读回退、
  *   依赖报告、检查更新任务 kind='update-check' 复用、测试模式写路由、真实启停（临时 profile）、图标、任务接口
@@ -15,7 +15,7 @@ import { EventEmitter } from 'node:events'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-plugin-manager-test-'))
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-plugin-butler-test-'))
 const HOME = path.join(tmp, 'home')
 const STATE = path.join(tmp, 'state')
 const LEGACY = path.join(tmp, 'legacy-state')
@@ -24,10 +24,10 @@ const FIXTURE = 'dsh-pm-fixture'
 
 // 必须在 import 插件模块之前设置：store.mjs 在模块求值阶段不读 env，但 loadConfig 在 apply 时读
 process.env.DSH_HOME = HOME
-process.env.DSH_PLUGIN_MANAGER_STATE_DIR = STATE
+process.env.DSH_PLUGIN_BUTLER_STATE_DIR = STATE
 process.env.DSH_PROFILE = 'desktop'
-process.env.DSH_PLUGIN_MANAGER_NO_AUTOCHECK = '1'
-process.env.DSH_PLUGIN_MANAGER_TEST_STEP_MS = '0'
+process.env.DSH_PLUGIN_BUTLER_NO_AUTOCHECK = '1'
+process.env.DSH_PLUGIN_BUTLER_TEST_STEP_MS = '0'
 process.env.DSH_MODPACK_STATE_DIR = LEGACY
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -165,12 +165,12 @@ after(async () => {
   try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {}
 })
 
-test('插件管理后端：独立状态、接口语义与临时 profile 写操作', async (t) => {
+test('插件管家后端：独立状态、接口语义与临时 profile 写操作', async (t) => {
   plugin.apply(ctx)
 
   await t.test('注册 20 条路由，全部位于新前缀；没有旧前缀或打包/市场路由', () => {
-    assert.equal(plugin.name, 'dsh-plugin-manager')
-    assert.equal(API_PREFIX, '/dsh-plugin-manager/api')
+    assert.equal(plugin.name, 'dsh-plugin-butler')
+    assert.equal(API_PREFIX, '/dsh-plugin-butler/api')
     const paths = [...routes.keys()].sort()
     assert.equal(paths.length, 20, JSON.stringify(paths))
     assert.ok(paths.every((p) => p.startsWith(API_PREFIX + '/')), paths.join('\n'))
@@ -252,9 +252,9 @@ test('插件管理后端：独立状态、接口语义与临时 profile 写操�
     assert.equal(good.body.config.includePayload, undefined)
     assert.equal(good.body.themed, true)
     assert.ok(Object.keys(good.body.theme.vars || {}).length > 0)
-    assert.equal(typeof good.body.theme.vars['--dpm-primary'], 'string')
-    assert.equal(typeof good.body.theme.vars['--dpm-on-primary'], 'string')
-    assert.ok(Object.keys(good.body.theme.vars).every((key) => !key.startsWith('--mp-')), 'JSON vars 应全部是 --dpm-*')
+    assert.equal(typeof good.body.theme.vars['--dpb-primary'], 'string')
+    assert.equal(typeof good.body.theme.vars['--dpb-on-primary'], 'string')
+    assert.ok(Object.keys(good.body.theme.vars).every((key) => !key.startsWith('--mp-')), 'JSON vars 应全部是 --dpb-*')
     assert.ok(!JSON.stringify(good.body.theme).includes('--mp-'), '主题回包不应出现旧 --mp- 前缀')
     const saved = JSON.parse(fs.readFileSync(path.join(STATE, 'settings.json'), 'utf8'))
     assert.equal(saved.themeId, 'mist')
@@ -265,8 +265,8 @@ test('插件管理后端：独立状态、接口语义与临时 profile 写操�
     assert.equal(s.placements.sidebar, true)
     assert.equal(s.theme.themed, true)
     assert.ok(Object.keys(s.theme.vars || {}).length > 0)
-    assert.equal(typeof s.theme.vars['--dpm-primary'], 'string')
-    assert.ok(Object.keys(s.theme.vars).every((key) => !key.startsWith('--mp-')), 'status 主题变量也应全部是 --dpm-*')
+    assert.equal(typeof s.theme.vars['--dpb-primary'], 'string')
+    assert.ok(Object.keys(s.theme.vars).every((key) => !key.startsWith('--mp-')), 'status 主题变量也应全部是 --dpb-*')
     assert.ok(!JSON.stringify(s.theme).includes('--mp-'), 'status 回包不应出现旧 --mp- 前缀')
   })
 
@@ -464,9 +464,9 @@ test('插件管理后端：独立状态、接口语义与临时 profile 写操�
     assert.equal(up.body.job.kind, 'update')
     assert.deepEqual(up.body.names, [FIXTURE])
     assert.notEqual(up.body.job.id, rm.body.job.id)
-    const selfDel = await post(P + '/plugins/remove', { name: 'dsh-plugin-manager', confirmAgentsRunning: true })
+    const selfDel = await post(P + '/plugins/remove', { name: 'dsh-plugin-butler', confirmAgentsRunning: true })
     assert.equal(selfDel.status, 400)
-    assert.match(selfDel.body.error, /不能删除插件管理自己/u)
+    assert.match(selfDel.body.error, /不能删除插件管家自己/u)
     const selfDelOld = await post(P + '/plugins/remove', { name: 'dsh-modpack-kit', confirmAgentsRunning: true })
     assert.equal(selfDelOld.status, 404)
     assert.equal(fs.readFileSync(path.join(PROFILE, 'package.json'), 'utf8'), before, '测试模式不改 profile')
@@ -480,7 +480,7 @@ test('插件管理后端：独立状态、接口语义与临时 profile 写操�
       assert.equal(job.data.test, true)
     }
     // 取消一个正在跑的任务（测试模式把步骤拉长一点，确保 cancel 发生在 running 期）
-    process.env.DSH_PLUGIN_MANAGER_TEST_STEP_MS = '25'
+    process.env.DSH_PLUGIN_BUTLER_TEST_STEP_MS = '25'
     const up2 = await post(P + '/plugins/update-all', { names: [FIXTURE], confirmAgentsRunning: true })
     assert.equal(up2.body.job.status, 'running')
     const cancel = await post(P + '/jobs/cancel', { id: up2.body.job.id })
@@ -493,7 +493,7 @@ test('插件管理后端：独立状态、接口语义与临时 profile 写操�
     assert.equal(cancel.body.job.pct, 100)
     assert.match(cancel.body.job.note, /已终止/u)
     await delay(130)
-    process.env.DSH_PLUGIN_MANAGER_TEST_STEP_MS = '0'
+    process.env.DSH_PLUGIN_BUTLER_TEST_STEP_MS = '0'
     const clear = await post(P + '/jobs/clear', {})
     assert.equal(clear.body.ok, true)
     assert.equal(clear.body.jobs.length, 0)

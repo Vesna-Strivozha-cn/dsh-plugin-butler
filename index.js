@@ -1,9 +1,9 @@
 /**
  * @file index.js
- * @role 插件管理（dsh-plugin-manager）宿主半边：独立路由 /dsh-plugin-manager/api/*，插件列表/分组管理/启停/删除/重装/更新/依赖/图标/版本 + 任务队列
- * @exports default { name:'dsh-plugin-manager', inject:['webServer'], apply(ctx) }；named API_PREFIX / PLUGIN_ID
+ * @role 插件管家（dsh-plugin-butler）宿主半边：独立路由 /dsh-plugin-butler/api/*，插件列表/分组管理/启停/删除/重装/更新/依赖/图标/版本 + 任务队列
+ * @exports default { name:'dsh-plugin-butler', inject:['webServer'], apply(ctx) }；named API_PREFIX / PLUGIN_ID
  * @reads profile（只读列表/健康检查）、插件自己的状态目录；写操作全部经 lib/plugin-manager.mjs 与 host pluginManager
- * @writes 只写 $DSH_HOME/dsh-plugin-manager（或 DSH_PLUGIN_MANAGER_STATE_DIR）；启停/删除/重装/更新才按原有语义改 profile
+ * @writes 只写 $DSH_HOME/dsh-plugin-butler（或 DSH_PLUGIN_BUTLER_STATE_DIR）；启停/删除/重装/更新才按原有语义改 profile
  */
 
 import fs from 'node:fs'
@@ -26,8 +26,8 @@ import { themeActive, themeOf, themeVars, themeOptions } from './lib/theme.mjs'
 import { testModeOn, playTestJob, testNote, testStepsFor } from './lib/testmode.mjs'
 import { sendJson as json, readJsonBody } from './lib/http.mjs'
 
-export const PLUGIN_ID = 'dsh-plugin-manager'
-export const API_PREFIX = '/dsh-plugin-manager/api'
+export const PLUGIN_ID = 'dsh-plugin-butler'
+export const API_PREFIX = '/dsh-plugin-butler/api'
 
 const VERSION = (() => {
   try { return JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version || '0.0.0' } catch { return '0.0.0' }
@@ -59,7 +59,7 @@ export default {
     // 最近一次「检查更新」结果（含 npm registry 纠偏）；GET /plugins 与 update-all 都叠这一层
     let lastUpdateCheck = null
     const disposers = []
-    const log = (...args) => { try { console.log('[dsh-plugin-manager]', ...args) } catch {} }
+    const log = (...args) => { try { console.log('[dsh-plugin-butler]', ...args) } catch {} }
 
     const profileDir = () => pathsFor(config).profile
 
@@ -151,7 +151,7 @@ export default {
       return false
     }
 
-    // —— 任务队列（与旧插件相同的状态机/字段；只有插件管理自己的任务） ——
+    // —— 任务队列（与旧插件相同的状态机/字段；只有插件管家自己的任务） ——
     const jobs = new Map()
     let jobSeq = 0
     const FAILED_KEEP = 15 * 1000
@@ -622,7 +622,7 @@ export default {
       if (blockedByAgents(res, body, '删除插件')) return
       const name = typeof body.name === 'string' ? body.name.trim() : ''
       if (!isValidPluginName(name)) { json(res, 400, { ok: false, error: '插件名不合法' }); return }
-      if (name === PLUGIN_ID) { json(res, 400, { ok: false, error: '不能删除插件管理自己' }); return }
+      if (name === PLUGIN_ID) { json(res, 400, { ok: false, error: '不能删除插件管家自己' }); return }
       const dir = profileDir()
       let current = null
       try {
@@ -952,7 +952,7 @@ export default {
       })()
     })
 
-    // —— 任务队列路由：ack（保留线协议；插件管理没有风险暂停任务）/ dismiss / clear / cancel / GET ——
+    // —— 任务队列路由：ack（保留线协议；插件管家没有风险暂停任务）/ dismiss / clear / cancel / GET ——
     route(API_PREFIX + '/jobs/ack', async (req, res) => {
       if (!needPost(req, res)) return
       const body = await readJsonBody(req)
@@ -962,7 +962,7 @@ export default {
       if (job.risk.needsAck !== true) { json(res, 400, { ok: false, error: '这些风险不在插件市场目录里，没法确认继续' }); return }
       if (job.status === 'running') { json(res, 409, { ok: false, error: '任务还在跑，等它到风险点再说' }); return }
       if (job.status !== 'paused') { json(res, 400, { ok: false, error: '这个任务已经收尾了，不能再确认' }); return }
-      json(res, 400, { ok: false, error: '插件管理没有待确认的风险任务' })
+      json(res, 400, { ok: false, error: '插件管家没有待确认的风险任务' })
     })
 
     route(API_PREFIX + '/jobs/dismiss', async (req, res) => {
@@ -1039,10 +1039,10 @@ export default {
       json(res, 200, { ok: true, jobs: [...jobs.values()].map(publicJob) })
     })
 
-    // 启动后自动查一次更新（8 秒后、不阻塞启动）；测试可用 DSH_PLUGIN_MANAGER_NO_AUTOCHECK=1 关闭
+    // 启动后自动查一次更新（8 秒后、不阻塞启动）；测试可用 DSH_PLUGIN_BUTLER_NO_AUTOCHECK=1 关闭
     let startupTimer = null
     const scheduleStartupCheck = () => {
-      if (process.env.DSH_PLUGIN_MANAGER_NO_AUTOCHECK === '1') return
+      if (process.env.DSH_PLUGIN_BUTLER_NO_AUTOCHECK === '1') return
       if (config.enabled === false || testModeOn(config) || autoSyncDone.updates) return
       autoSyncDone.updates = true
       startupTimer = setTimeout(() => {
@@ -1064,6 +1064,6 @@ export default {
         if (startupTimer) { clearTimeout(startupTimer); startupTimer = null }
         for (const dispose of disposers) { try { dispose() } catch {} }
       }
-    }, 'dsh-plugin-manager:routes')
+    }, 'dsh-plugin-butler:routes')
   },
 }
