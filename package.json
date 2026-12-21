@@ -1,0 +1,62 @@
+{
+  "name": "dsh-plugin-manager",
+  "version": "0.1.0",
+  "description": "插件管理（dsh-plugin-manager）：独立插件，提供插件列表、启用停用、更新检查与一键更新、重装、删除、依赖体检与补齐、图标与版本列表。",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./index.js": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "cordis.patch.yml",
+    "icon.svg"
+  ],
+  "keywords": [
+    "dsh-plugin",
+    "plugin-manager",
+    "plugin-management",
+    "plugin-update",
+    "plugin-health",
+    "plugin-dependencies",
+    "plugin-enable",
+    "plugin-disable",
+    "plugin-reload",
+    "插件管理",
+    "插件管理器",
+    "插件启停",
+    "插件更新",
+    "插件体检",
+    "依赖补齐",
+    "deepseek-harness",
+    "dsh"
+  ],
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "author": "Vesna-Strivozha-cn",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Vesna-Strivozha-cn/dsh-plugin-manager.git"
+  },
+  "homepage": "https://github.com/Vesna-Strivozha-cn/dsh-plugin-manager#readme",
+  "bugs": {
+    "url": "https://github.com/Vesna-Strivozha-cn/dsh-plugin-manager/issues"
+  },
+  "engines": {
+    "node": ">=20",
+    "dsh": "^0.3.0-rc.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": []
+    }
+  }
+}
