@@ -33,7 +33,11 @@ dsh plugin --profile desktop add github:Vesna-Strivozha-cn/dsh-plugin-butler
 
 安装并重启 DSH 后，默认在**左侧栏**和**设置页**各有一个「插件管家」入口；「设置 → 插件管家 → 设置 → 显示位置」里还能打开插件页内的一栏。三处互相独立、点一下生效，至少要留一处。
 
-> npm 包发布前请先用上面的 GitHub 方式；发布后也可使用 `dsh plugin --profile desktop add dsh-plugin-butler`。
+也可以从 npm 安装（包：[dsh-plugin-butler](https://www.npmjs.com/package/dsh-plugin-butler)）：
+
+```bash
+dsh plugin --profile desktop add dsh-plugin-butler
+```
 
 ## 使用说明
 
